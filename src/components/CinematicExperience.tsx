@@ -1,0 +1,423 @@
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import Lenis from 'lenis';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowDown, Compass } from 'lucide-react';
+import { useFestival } from '../context/FestivalContext';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import './CinematicExperience.css';
+
+gsap.registerPlugin(ScrollTrigger);
+
+const StridesScene3D = lazy(() => import('./StridesScene3D'));
+
+function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / Math.max(0.0001, edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+function computeSideCaption(
+  p: number,
+  enterStart: number,
+  holdStart: number,
+  holdEnd: number,
+  exitEnd: number,
+  fromSide: 'left' | 'right'
+): { opacity: number; tx: number } {
+  const dir = fromSide === 'left' ? -1 : 1;
+  if (p < enterStart || p > exitEnd) {
+    return { opacity: 0, tx: dir * 40 };
+  }
+  if (p < holdStart) {
+    const t = smoothstep(enterStart, holdStart, p);
+    return { opacity: t, tx: dir * 40 * (1 - t) };
+  }
+  if (p <= holdEnd) {
+    return { opacity: 1, tx: 0 };
+  }
+  const t = smoothstep(holdEnd, exitEnd, p);
+  return { opacity: 1 - t, tx: -dir * 30 * t };
+}
+
+function checkWebGLAndDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  if (nav.deviceMemory && nav.deviceMemory <= 2) return false;
+  if (nav.hardwareConcurrency && nav.hardwareConcurrency <= 2) return false;
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(
+      window.WebGLRenderingContext &&
+        (canvas.getContext('webgl') || canvas.getContext('experimental-webgl'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const CinematicExperience: React.FC = () => {
+  const { festivalInfo, publishedDepartments } = useFestival();
+  const reducedMotion = useReducedMotion();
+
+  const [webglOk, setWebglOk] = useState<boolean>(() => checkWebGLAndDevice());
+  const [mount3D, setMount3D] = useState(false);
+  const [modelReady, setModelReady] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+  const [isTabHidden, setIsTabHidden] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 860 : false
+  );
+
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const scrollProgressRef = useRef<number>(0);
+
+  const heroEyebrowRef = useRef<HTMLParagraphElement | null>(null);
+  const heroTaglineRef = useRef<HTMLParagraphElement | null>(null);
+  const heroMetaRef = useRef<HTMLDivElement | null>(null);
+
+  const capCircuitsRef = useRef<HTMLDivElement | null>(null);
+  const capStructuresRef = useRef<HTMLDivElement | null>(null);
+  const capIntelRef = useRef<HTMLDivElement | null>(null);
+  const capDeptsRef = useRef<HTMLDivElement | null>(null);
+  const capFindYoursRef = useRef<HTMLDivElement | null>(null);
+  const portalBloomRef = useRef<HTMLDivElement | null>(null);
+  const portalFadeOutRef = useRef<HTMLDivElement | null>(null);
+  const deptPreviewRef = useRef<HTMLDivElement | null>(null);
+  const livingBgRef = useRef<HTMLDivElement | null>(null);
+  const emberCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Lazy-load 3D scene after first paint
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMount3D(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 860);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    const onVis = () => setIsTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      (entries) => setIsVisible(entries[0]?.isIntersecting ?? true),
+      { threshold: 0.01 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  // 70 rising gold ember particles behind hero logo (paused offscreen & reduced-motion)
+  useEffect(() => {
+    if (reducedMotion) return;
+    const canvas = emberCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const count = 70;
+    const embers = Array.from({ length: count }, (_, i) => ({
+      x: ((i * 73) % 100) / 100,
+      y: ((i * 41) % 100) / 100,
+      vy: 0.00045 + (i % 5) * 0.00018,
+      vx: ((i % 3) - 1) * 0.00012,
+      r: 1.2 + (i % 4) * 0.65,
+      phase: i * 0.7,
+      speed: 2.2 + (i % 4) * 0.8,
+    }));
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.floor(canvas.clientWidth * dpr);
+      canvas.height = Math.floor(canvas.clientHeight * dpr);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    let rafId = 0;
+    const start = performance.now();
+
+    const draw = (now: number) => {
+      if (isVisible && !isTabHidden && scrollProgressRef.current < 0.22) {
+        const t = (now - start) * 0.001;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = 0; i < embers.length; i++) {
+          const e = embers[i];
+          e.y -= e.vy;
+          e.x += e.vx + Math.sin(t * 0.8 + e.phase) * 0.00012;
+          if (e.y < -0.02) e.y = 1.02;
+          if (e.x < 0) e.x = 1;
+          if (e.x > 1) e.x = 0;
+
+          const flicker = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * e.speed + e.phase));
+          const px = e.x * canvas.width;
+          const py = e.y * canvas.height;
+
+          ctx.save();
+          ctx.globalAlpha = flicker * 0.75;
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = '#f2d06b';
+          ctx.fillStyle = '#ffe596';
+          ctx.beginPath();
+          ctx.arc(px, py, e.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      rafId = requestAnimationFrame(draw);
+    };
+
+    rafId = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, [reducedMotion, isVisible, isTabHidden]);
+
+  // Lenis smooth scroll + GSAP ScrollTrigger (scrub: 1)
+  useEffect(() => {
+    if (reducedMotion) {
+      scrollProgressRef.current = 0;
+      return;
+    }
+
+    const lenis = new Lenis({
+      duration: 1.05,
+      smoothWheel: true,
+    });
+
+    lenis.on('scroll', ScrollTrigger.update);
+    const tickLenis = (time: number) => lenis.raf(time * 1000);
+    gsap.ticker.add(tickLenis);
+    gsap.ticker.lagSmoothing(0);
+
+    const wrapper = wrapperRef.current;
+    const progressObj = { p: 0 };
+
+    const st = wrapper
+      ? gsap.to(progressObj, {
+          p: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: wrapper,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 1,
+            invalidateOnRefresh: true,
+            onUpdate: () => {
+              const p = progressObj.p;
+              scrollProgressRef.current = p;
+
+              if (livingBgRef.current) {
+                livingBgRef.current.style.opacity = String(1 - smoothstep(0.06, 0.18, p));
+              }
+
+              const eExit = smoothstep(0.01, 0.07, p);
+              const tExit = smoothstep(0.03, 0.09, p);
+              const mExit = smoothstep(0.05, 0.11, p);
+
+              if (heroEyebrowRef.current) {
+                heroEyebrowRef.current.style.opacity = String(1 - eExit);
+                heroEyebrowRef.current.style.transform = `translate3d(${-eExit * 40}px, 0, 0)`;
+              }
+              if (heroTaglineRef.current) {
+                heroTaglineRef.current.style.opacity = String(1 - tExit);
+                heroTaglineRef.current.style.transform = `translate3d(${-tExit * 50}px, 0, 0)`;
+              }
+              if (heroMetaRef.current) {
+                heroMetaRef.current.style.opacity = String(1 - mExit);
+                heroMetaRef.current.style.transform = `translate3d(${-mExit * 60}px, 0, 0)`;
+              }
+
+              const c1 = computeSideCaption(p, 0.16, 0.19, 0.27, 0.3, 'left');
+              const c2 = computeSideCaption(p, 0.31, 0.34, 0.42, 0.45, 'right');
+              const c3 = computeSideCaption(p, 0.46, 0.49, 0.57, 0.6, 'left');
+              const c4 = computeSideCaption(p, 0.61, 0.64, 0.71, 0.74, 'right');
+              const c5 = computeSideCaption(p, 0.75, 0.78, 0.85, 0.89, 'left');
+
+              const applyCap = (el: HTMLDivElement | null, s: { opacity: number; tx: number }) => {
+                if (!el) return;
+                el.style.opacity = String(s.opacity);
+                el.style.transform = `translate3d(${s.tx}px, 0, 0)`;
+              };
+              applyCap(capCircuitsRef.current, c1);
+              applyCap(capStructuresRef.current, c2);
+              applyCap(capIntelRef.current, c3);
+              applyCap(capDeptsRef.current, c4);
+              applyCap(capFindYoursRef.current, c5);
+
+              // Portal white-gold bloom grows (0.83 -> 0.92), then fades to dark #191B20 over last 10% (0.90 -> 1.00)
+              const bloomGrow =
+                smoothstep(0.83, 0.92, p) * (1 - smoothstep(0.93, 0.99, p));
+              const darkFade = smoothstep(0.9, 0.99, p);
+
+              if (portalBloomRef.current) {
+                portalBloomRef.current.style.opacity = String(bloomGrow * 0.72);
+                portalBloomRef.current.style.transform = `scale(${(0.7 + bloomGrow * 0.9).toFixed(3)})`;
+              }
+              if (portalFadeOutRef.current) {
+                portalFadeOutRef.current.style.opacity = String(darkFade);
+              }
+              if (deptPreviewRef.current) {
+                const previewReveal = smoothstep(0.89, 0.98, p);
+                deptPreviewRef.current.style.opacity = String(previewReveal);
+                deptPreviewRef.current.style.transform = `scale(${(0.95 + previewReveal * 0.05).toFixed(3)})`;
+              }
+            },
+          },
+        })
+      : null;
+
+    return () => {
+      st?.scrollTrigger?.kill();
+      st?.kill();
+      gsap.ticker.remove(tickLenis);
+      lenis.destroy();
+    };
+  }, [reducedMotion]);
+
+  const scrollToDepartments = () => {
+    const target = document.getElementById('departments');
+    target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  const showFallbackImage = !webglOk || !modelReady;
+
+  return (
+    <section
+      id="experience"
+      ref={wrapperRef}
+      className={`exp-section ${reducedMotion ? 'is-reduced' : ''}`}
+      aria-label="STRIDES 2K27 Interactive Experience"
+    >
+      <h1 className="sr-only">
+        {festivalInfo.festival_name} — {festivalInfo.university_name}
+      </h1>
+
+      <div className={reducedMotion ? 'exp-sticky-static' : 'exp-sticky'}>
+        {/* Living Hero Background (behind logo only, fades out as journey begins) */}
+        <div ref={livingBgRef} className="exp-living-bg" aria-hidden="true">
+          <div className="exp-blueprint-grid" />
+          <div className="exp-amber-rays" />
+          {!reducedMotion && <canvas ref={emberCanvasRef} className="exp-ember-canvas" />}
+        </div>
+
+        {/* Full 100svh 3D Stage */}
+        <div className="exp-stage-visual">
+          {mount3D && webglOk && !reducedMotion && (
+            <div className="exp-canvas-layer" aria-hidden="true">
+              <Suspense fallback={null}>
+                <StridesScene3D
+                  scrollProgressRef={scrollProgressRef}
+                  isVisible={isVisible}
+                  isTabHidden={isTabHidden}
+                  isMobile={isMobile}
+                  onModelReady={() => setModelReady(true)}
+                  onModelError={() => setWebglOk(false)}
+                />
+              </Suspense>
+            </div>
+          )}
+
+          {(showFallbackImage || reducedMotion) && (
+            <div className="exp-fallback-layer" aria-hidden="true">
+              <img src="/assets/strides-logo.png" alt="" className="exp-fallback-img" />
+            </div>
+          )}
+        </div>
+
+        {/* Dedicated Hero Copy Band */}
+        <div className="container exp-hero-overlay">
+          <div className="exp-hero-content">
+            <p ref={heroEyebrowRef} className="exp-presents">
+              {festivalInfo.university_name} presents
+            </p>
+            <p ref={heroTaglineRef} className="exp-tagline">
+              {festivalInfo.tagline}
+            </p>
+            <div ref={heroMetaRef} className="exp-hero-meta-group">
+              <p className="exp-dates">{festivalInfo.dates_label}</p>
+              <div className="exp-hero-actions">
+                <button type="button" className="btn-gold" onClick={scrollToDepartments}>
+                  <Compass size={17} aria-hidden="true" />
+                  <span>Explore Departments</span>
+                </button>
+                {!reducedMotion && !isMobile && (
+                  <span className="exp-scroll-hint">
+                    <ArrowDown size={15} aria-hidden="true" />
+                    <span>Scroll to begin the journey</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Side-Entering Captions */}
+        {!reducedMotion && (
+          <div className="container exp-captions-layer" aria-hidden="true">
+            <div ref={capCircuitsRef} className="exp-side-caption exp-side-caption--left">
+              <span className="section-eyebrow">01 · Circuits</span>
+              <h2>Precision Signal &amp; Logic</h2>
+            </div>
+
+            <div ref={capStructuresRef} className="exp-side-caption exp-side-caption--right">
+              <span className="section-eyebrow">02 · Structures</span>
+              <h2>Engineered Scale &amp; Form</h2>
+            </div>
+
+            <div ref={capIntelRef} className="exp-side-caption exp-side-caption--left">
+              <span className="section-eyebrow">03 · Intelligence</span>
+              <h2>Data, Security &amp; AI</h2>
+            </div>
+
+            <div ref={capDeptsRef} className="exp-side-caption exp-side-caption--right">
+              <span className="section-eyebrow">04 · Departments</span>
+              <h2>
+                {publishedDepartments.length} Department{' '}
+                {publishedDepartments.length === 1 ? 'Festival' : 'Festivals'}
+              </h2>
+            </div>
+
+            <div ref={capFindYoursRef} className="exp-side-caption exp-side-caption--center">
+              <span className="section-eyebrow">05 · Portal</span>
+              <h2>Find Yours</h2>
+            </div>
+          </div>
+        )}
+
+        {/* Soft White-Gold Portal Bloom + Last-10% Dark Graphite Fade */}
+        {!reducedMotion && (
+          <>
+            <div ref={portalBloomRef} className="exp-portal-bloom" aria-hidden="true" />
+            <div ref={portalFadeOutRef} className="exp-portal-fadeout" aria-hidden="true" />
+            <div
+              ref={deptPreviewRef}
+              className="exp-dept-preview"
+              aria-hidden="true"
+              inert={true}
+            >
+              <div className="container">
+                <p className="section-eyebrow">Participating Departments</p>
+                <p className="exp-dept-preview__title">Explore Department Festivals</p>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};

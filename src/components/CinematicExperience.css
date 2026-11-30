@@ -1,0 +1,473 @@
+.exp-section {
+  position: relative;
+  height: 460vh;
+  background: var(--bg-obsidian);
+}
+
+.exp-section.is-reduced {
+  height: auto;
+  min-height: calc(100vh - var(--nav-height));
+}
+
+.exp-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  width: 100%;
+  padding-top: var(--nav-height);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-obsidian);
+}
+
+.exp-sticky-static {
+  position: relative;
+  min-height: 85svh;
+  width: 100%;
+  padding-top: var(--nav-height);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.exp-stage-visual {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* Living Hero Background (behind logo only) */
+.exp-living-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  will-change: opacity;
+}
+
+.exp-blueprint-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(212, 175, 55, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 175, 55, 0.12) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(circle at 50% 42%, black 15%, transparent 74%);
+  -webkit-mask-image: radial-gradient(circle at 50% 42%, black 15%, transparent 74%);
+  animation: blueprintPulse 5s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes blueprintPulse {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.34;
+  }
+}
+
+.exp-amber-rays {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 160vmax;
+  height: 160vmax;
+  margin-left: -80vmax;
+  margin-top: -80vmax;
+  opacity: 0.15;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(242, 208, 107, 0.55) 0deg 10deg,
+    transparent 10deg 30deg
+  );
+  mask-image: radial-gradient(circle at 50% 50%, black 8%, transparent 55%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, black 8%, transparent 55%);
+  animation: raysSpin 48s linear infinite;
+  will-change: transform;
+}
+
+@keyframes raysSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.exp-ember-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-blueprint-grid,
+  .exp-amber-rays {
+    animation: none;
+  }
+  .exp-blueprint-grid {
+    opacity: 0.2;
+  }
+}
+
+.exp-canvas-layer,
+.exp-fallback-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.exp-fallback-layer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.1), #191b20 65%);
+}
+
+.exp-fallback-img {
+  max-width: min(480px, 76vw);
+  max-height: 34vh;
+  object-fit: contain;
+}
+
+.exp-hero-title-fallback {
+  font-family: var(--font-display);
+  font-size: clamp(38px, 8vw, 100px);
+  font-weight: 700;
+  line-height: 1.02;
+  color: var(--gold-bright);
+  margin: 0;
+}
+
+/* Coordinated Environment Layers */
+.exp-env-layers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.exp-skyline {
+  position: absolute;
+  left: -10%;
+  right: -40%;
+  bottom: 18%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.exp-skyline--back {
+  height: 160px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 42px,
+    rgba(255, 255, 255, 0.03) 42px 68px,
+    transparent 68px 130px,
+    rgba(212, 175, 55, 0.04) 130px 150px
+  );
+  mask-image: linear-gradient(180deg, transparent, black 45%, transparent);
+}
+
+.exp-skyline--mid {
+  height: 110px;
+  bottom: 14%;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 70px,
+    rgba(212, 175, 55, 0.07) 70px 72px,
+    transparent 72px 190px
+  );
+}
+
+.exp-floor-grid {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -60px;
+  height: 220px;
+  opacity: 0;
+  background-image: linear-gradient(rgba(212, 175, 55, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 175, 55, 0.16) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
+.exp-sparks-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.exp-runner-track {
+  position: absolute;
+  left: 0;
+  bottom: 17%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.exp-runner-svg {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 6px 18px rgba(212, 175, 55, 0.35));
+}
+
+/* Balanced Hero Lockup */
+.exp-hero-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding-top: 0.5rem;
+  padding-bottom: clamp(1.5rem, 4vh, 2.5rem);
+  pointer-events: none;
+}
+
+.exp-hero-overlay button,
+.exp-hero-overlay a {
+  pointer-events: auto;
+}
+
+.exp-hero-content {
+  max-width: 640px;
+}
+
+.exp-presents {
+  font-family: var(--font-heading);
+  font-size: clamp(0.82rem, 1.3vw, 0.96rem);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--amber-accent);
+  margin: 0 0 0.35rem;
+  will-change: transform, opacity;
+}
+
+.exp-tagline {
+  font-family: var(--font-heading);
+  font-size: clamp(1.35rem, 2.5vw, 2.05rem);
+  font-weight: 600;
+  line-height: 1.18;
+  color: var(--ivory);
+  margin: 0 0 0.4rem;
+  will-change: transform, opacity;
+}
+
+.exp-hero-meta-group {
+  will-change: transform, opacity;
+}
+
+.exp-dates {
+  font-size: 0.98rem;
+  color: var(--ivory-muted);
+  margin: 0 0 1.15rem;
+}
+
+.exp-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.exp-scroll-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--ivory-muted);
+}
+
+/* Side-Entering Captions */
+.exp-captions-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.exp-side-caption {
+  position: absolute;
+  max-width: min(380px, calc(100vw - 2rem));
+  background: rgba(37, 40, 49, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 0.9rem 1.2rem;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.exp-side-caption h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.5vw, 1.95rem);
+  margin: 0 0 0.4rem;
+  color: var(--ivory);
+}
+
+.exp-side-caption p {
+  margin: 0;
+  color: var(--ivory-muted);
+  font-size: 0.96rem;
+}
+
+.exp-side-caption--left {
+  left: clamp(1rem, 4vw, 3rem);
+  bottom: clamp(3rem, 12vh, 6rem);
+}
+
+.exp-side-caption--right {
+  right: clamp(1rem, 4vw, 3rem);
+  bottom: clamp(3rem, 12vh, 6rem);
+}
+
+.exp-side-caption--center {
+  text-align: center;
+  bottom: 16vh;
+}
+
+.exp-portal-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: radial-gradient(circle at 50% 48%, rgba(255, 248, 224, 0.92) 0%, rgba(242, 208, 107, 0.52) 38%, transparent 72%);
+  filter: blur(28px);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.exp-portal-fadeout {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: var(--bg-obsidian);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Decorative Department Preview Behind Gate */
+.exp-dept-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.exp-dept-preview__title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  font-weight: 700;
+  margin: 0;
+  background: linear-gradient(180deg, #ffffff 10%, #f2d06b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 22px rgba(0, 0, 0, 0.85));
+}
+
+/* Nested Gate Architecture */
+.exp-gate-perspective {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  perspective: 1100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.exp-gate-scale {
+  width: min(520px, 84vw);
+  height: min(360px, 56vh);
+  will-change: transform;
+}
+
+.exp-gate-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 2px solid rgba(212, 175, 55, 0.55);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 40px rgba(212, 175, 55, 0.16);
+}
+
+.exp-gate-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: linear-gradient(180deg, #0b0b10 0%, #050507 100%);
+  will-change: transform;
+}
+
+.exp-gate-panel--left {
+  left: 0;
+  border-right: 1px solid rgba(212, 175, 55, 0.45);
+}
+
+.exp-gate-panel--right {
+  right: 0;
+  border-left: 1px solid rgba(212, 175, 55, 0.45);
+}
+
+.exp-gate-beam {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  margin-left: -20%;
+  background: radial-gradient(circle, rgba(242, 208, 107, 0.55) 0%, rgba(224, 145, 42, 0.12) 60%, transparent 100%);
+  will-change: transform, opacity;
+}
+
+.exp-gate-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(242, 208, 107, 0.65), transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 860px) {
+  .exp-stage-visual {
+    flex: 0 0 42vh;
+    min-height: 220px;
+  }
+
+  .exp-hero-overlay {
+    flex: 1 1 auto;
+    padding-top: 0.75rem;
+  }
+
+  .exp-runner-svg {
+    width: 54px;
+    height: 54px;
+  }
+}
