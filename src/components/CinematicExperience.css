@@ -290,6 +290,123 @@
   color: var(--ivory-muted);
 }
 
+/* Floating Centered Scroll Down Indicator */
+.exp-scroll-down-btn {
+  position: absolute;
+  bottom: clamp(1.2rem, 3.8vh, 2.2rem);
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 6;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: rgba(18, 16, 14, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  border-radius: 9999px;
+  padding: 0.55rem 1.05rem 0.65rem;
+  color: var(--ivory-muted, #d8cebc);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform, opacity;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), 0 0 16px rgba(212, 175, 55, 0.08);
+}
+
+.exp-scroll-down-btn:hover {
+  border-color: rgba(212, 175, 55, 0.75);
+  background: rgba(28, 24, 20, 0.8);
+  box-shadow: 0 0 28px rgba(212, 175, 55, 0.35), inset 0 0 14px rgba(212, 175, 55, 0.12);
+}
+
+.exp-scroll-down-btn:focus-visible {
+  outline: 2px solid var(--gold-primary, #d4af37);
+  outline-offset: 3px;
+}
+
+/* Mouse capsule */
+.exp-scroll-mouse {
+  width: 18px;
+  height: 28px;
+  border: 1.5px solid rgba(212, 175, 55, 0.7);
+  border-radius: 10px;
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+  box-sizing: border-box;
+}
+
+/* Animated wheel inside mouse */
+.exp-scroll-wheel {
+  width: 3px;
+  height: 6px;
+  background: var(--gold-light, #ffdf9a);
+  border-radius: 2px;
+  animation: scrollWheelPulse 1.9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes scrollWheelPulse {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  25% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(7px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(11px);
+  }
+}
+
+.exp-scroll-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-heading, inherit);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(240, 230, 215, 0.85);
+}
+
+.exp-scroll-chevron {
+  animation: scrollChevronBounce 1.9s ease-in-out infinite;
+  color: var(--gold-primary, #d4af37);
+}
+
+@keyframes scrollChevronBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+@media (max-width: 640px) {
+  .exp-scroll-down-btn {
+    bottom: clamp(0.9rem, 2.5vh, 1.4rem);
+    padding: 0.42rem 0.85rem 0.5rem;
+    gap: 0.35rem;
+  }
+  .exp-scroll-mouse {
+    width: 16px;
+    height: 24px;
+  }
+  .exp-scroll-label {
+    font-size: 0.62rem;
+  }
+}
+
 /* Side-Entering Captions */
 .exp-captions-layer {
   position: absolute;

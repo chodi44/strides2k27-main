@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowDown, Compass } from 'lucide-react';
+import { ArrowDown, ChevronDown, Compass } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import './CinematicExperience.css';
@@ -78,6 +78,7 @@ export const CinematicExperience: React.FC = () => {
   const heroEyebrowRef = useRef<HTMLParagraphElement | null>(null);
   const heroTaglineRef = useRef<HTMLParagraphElement | null>(null);
   const heroMetaRef = useRef<HTMLDivElement | null>(null);
+  const scrollDownRef = useRef<HTMLButtonElement | null>(null);
 
   const capCircuitsRef = useRef<HTMLDivElement | null>(null);
   const capStructuresRef = useRef<HTMLDivElement | null>(null);
@@ -228,6 +229,7 @@ export const CinematicExperience: React.FC = () => {
               const eExit = smoothstep(0.01, 0.07, p);
               const tExit = smoothstep(0.03, 0.09, p);
               const mExit = smoothstep(0.05, 0.11, p);
+              const sExit = smoothstep(0.015, 0.08, p);
 
               if (heroEyebrowRef.current) {
                 heroEyebrowRef.current.style.opacity = String(1 - eExit);
@@ -240,6 +242,11 @@ export const CinematicExperience: React.FC = () => {
               if (heroMetaRef.current) {
                 heroMetaRef.current.style.opacity = String(1 - mExit);
                 heroMetaRef.current.style.transform = `translate3d(${-mExit * 60}px, 0, 0)`;
+              }
+              if (scrollDownRef.current) {
+                scrollDownRef.current.style.opacity = String(1 - sExit);
+                scrollDownRef.current.style.transform = `translate3d(-50%, ${sExit * 24}px, 0)`;
+                scrollDownRef.current.style.pointerEvents = sExit > 0.4 ? 'none' : 'auto';
               }
 
               const c1 = computeSideCaption(p, 0.16, 0.19, 0.27, 0.3, 'left');
@@ -292,6 +299,15 @@ export const CinematicExperience: React.FC = () => {
   const scrollToDepartments = () => {
     const target = document.getElementById('departments');
     target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  const handleScrollDown = () => {
+    const currentY = window.scrollY || window.pageYOffset;
+    const targetY = currentY + window.innerHeight * 0.85;
+    window.scrollTo({
+      top: targetY,
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
   };
 
   const showFallbackImage = !webglOk || !modelReady;
@@ -355,16 +371,29 @@ export const CinematicExperience: React.FC = () => {
                   <Compass size={17} aria-hidden="true" />
                   <span>Explore Departments</span>
                 </button>
-                {!reducedMotion && !isMobile && (
-                  <span className="exp-scroll-hint">
-                    <ArrowDown size={15} aria-hidden="true" />
-                    <span>Scroll to begin the journey</span>
-                  </span>
-                )}
               </div>
             </div>
           </div>
         </div>
+
+        {/* Floating Centered Scroll Down Indicator */}
+        {!reducedMotion && (
+          <button
+            ref={scrollDownRef}
+            type="button"
+            className="exp-scroll-down-btn"
+            onClick={handleScrollDown}
+            aria-label="Scroll down to begin the journey"
+          >
+            <span className="exp-scroll-mouse" aria-hidden="true">
+              <span className="exp-scroll-wheel" />
+            </span>
+            <span className="exp-scroll-label">
+              <span>Scroll Down</span>
+              <ChevronDown size={14} className="exp-scroll-chevron" aria-hidden="true" />
+            </span>
+          </button>
+        )}
 
         {/* Side-Entering Captions */}
         {!reducedMotion && (
