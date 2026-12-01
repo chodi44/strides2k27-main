@@ -194,7 +194,7 @@ export const DepartmentExplorer: React.FC = () => {
           <div className="dept-status-bar" aria-live="polite">
             <span>
               Showing <strong>{filtered.length}</strong> of{' '}
-              <strong>{publishedDepartments.length}</strong> published departments
+              <strong>{publishedDepartments.length}</strong> participating departments.
             </span>
           </div>
 

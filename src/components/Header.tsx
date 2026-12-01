@@ -155,6 +155,9 @@ export const Header: React.FC = () => {
           <a href="/#departments" onClick={(e) => handleNavClick(e, '#departments')}>
             Departments
           </a>
+          <a href="/#contact" onClick={(e) => handleNavClick(e, '#contact')}>
+            Help &amp; Contact
+          </a>
         </nav>
       )}
     </header>

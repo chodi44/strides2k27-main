@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CalendarPlus, Clock, MapPin } from 'lucide-react';
+import { Calendar, CalendarPlus, Clock, ExternalLink, MapPin, Navigation } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
+import { isValidHttpUrl } from '../lib/validators';
 
 interface CountdownParts {
   expired: boolean;
@@ -162,24 +163,78 @@ export const DatesCountdown: React.FC = () => {
               border: '1px solid var(--border-subtle)',
               borderRadius: '14px',
               padding: '1.75rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: '0.85rem',
             }}
           >
-            <MapPin size={22} color="#e0912a" aria-hidden="true" />
-            <h3
-              style={{
-                fontFamily: 'var(--font-heading)',
-                fontSize: '0.85rem',
-                letterSpacing: '0.14em',
-                textTransform: 'uppercase',
-                color: 'var(--ivory-dim)',
-                margin: '1rem 0 0.4rem',
-              }}
-            >
-              Location
-            </h3>
-            <p style={{ fontSize: '1.02rem', fontWeight: 500, margin: 0, color: 'var(--ivory)' }}>
-              {festivalInfo.university_name}, {festivalInfo.location}
-            </p>
+            <div>
+              <MapPin size={22} color="#e0912a" aria-hidden="true" />
+              <h3
+                style={{
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: '0.85rem',
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: 'var(--ivory-dim)',
+                  margin: '1rem 0 0.4rem',
+                }}
+              >
+                Getting to Campus
+              </h3>
+              <p style={{ fontSize: '1.02rem', fontWeight: 500, margin: 0, color: 'var(--ivory)' }}>
+                {festivalInfo.university_name}, {festivalInfo.location}
+              </p>
+              {festivalInfo.entrance_parking_notes?.trim() ? (
+                <p
+                  style={{
+                    fontSize: '0.88rem',
+                    lineHeight: 1.5,
+                    color: 'var(--ivory-muted)',
+                    margin: '0.65rem 0 0',
+                  }}
+                >
+                  <Navigation
+                    size={13}
+                    aria-hidden="true"
+                    style={{ verticalAlign: '-2px', marginRight: '0.35rem', color: '#e0912a' }}
+                  />
+                  {festivalInfo.entrance_parking_notes.trim()}
+                </p>
+              ) : (
+                <p
+                  style={{
+                    fontSize: '0.84rem',
+                    lineHeight: 1.45,
+                    color: 'var(--ivory-dim)',
+                    margin: '0.55rem 0 0',
+                  }}
+                >
+                  Gate entry &amp; parking instructions will appear here once confirmed by organisers.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <a
+                href={
+                  isValidHttpUrl(festivalInfo.maps_url)
+                    ? festivalInfo.maps_url!
+                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                        `${festivalInfo.university_name}, ${festivalInfo.location}`
+                      )}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-ghost"
+                style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', display: 'inline-flex' }}
+              >
+                <MapPin size={14} aria-hidden="true" />
+                <span>Open in Maps</span>
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </div>
 

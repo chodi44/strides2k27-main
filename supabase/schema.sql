@@ -36,6 +36,8 @@ create table if not exists public.festival_info (
   tagline text not null,
   inauguration_at timestamptz not null default '2027-01-08T09:00:00+05:30',
   about_paragraphs jsonb not null default '[]'::jsonb,
+  maps_url text,
+  entrance_parking_notes text,
   updated_at timestamptz not null default now()
 );
 
@@ -84,6 +86,7 @@ create table if not exists public.media_items (
   id uuid primary key default gen_random_uuid(),
   title text not null,
   media_type text not null check (media_type in ('image', 'video')),
+  category text default 'highlight',
   url text not null check (url ~* '^https?://'),
   caption text,
   display_order integer not null default 0,
@@ -102,7 +105,55 @@ create policy "Only admins can manage media"
   using (public.is_admin())
   with check (public.is_admin());
 
--- 5. Storage bucket for logos, cover images, and gallery images
+-- 5. Announcements (hidden when empty)
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  category text not null default 'Update' check (category in ('Registration', 'Schedule', 'Update')),
+  body text not null,
+  link_url text check (link_url is null or link_url ~* '^https?://'),
+  link_label text,
+  display_order integer not null default 0,
+  published boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.announcements enable row level security;
+
+create policy "Public can read published announcements"
+  on public.announcements for select
+  using (published = true or public.is_admin());
+
+create policy "Only admins can manage announcements"
+  on public.announcements for all
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- 6. Approved Festival Help & Contact Coordinators
+create table if not exists public.coordinators (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  role text not null,
+  department text,
+  email text,
+  phone text,
+  display_order integer not null default 0,
+  published boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.coordinators enable row level security;
+
+create policy "Public can read published coordinators"
+  on public.coordinators for select
+  using (published = true or public.is_admin());
+
+create policy "Only admins can manage coordinators"
+  on public.coordinators for all
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- 7. Storage bucket for logos, cover images, and gallery images
 insert into storage.buckets (id, name, public)
 values ('festival-media', 'festival-media', true)
 on conflict (id) do nothing;

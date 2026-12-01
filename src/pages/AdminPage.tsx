@@ -13,11 +13,19 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
-import type { Department, FestivalInfo, MediaItem } from '../types/festival';
+import type {
+  Announcement,
+  AnnouncementCategory,
+  Coordinator,
+  Department,
+  FestivalInfo,
+  MediaCategory,
+  MediaItem,
+} from '../types/festival';
 import { isValidHexColor, isValidHttpUrl, parseVideoUrl } from '../lib/validators';
 import './AdminPage.css';
 
-type AdminTab = 'departments' | 'festival' | 'media';
+type AdminTab = 'departments' | 'festival' | 'media' | 'announcements' | 'contacts';
 
 const EMPTY_DEPT: Department = {
   id: '',
@@ -36,6 +44,8 @@ export const AdminPage: React.FC = () => {
     festivalInfo,
     departments,
     mediaItems,
+    announcements,
+    coordinators,
     isDemoMode,
     adminUser,
     isAdminAuthorized,
@@ -48,6 +58,10 @@ export const AdminPage: React.FC = () => {
     updateFestivalInfo,
     saveMediaItem,
     deleteMediaItem,
+    saveAnnouncement,
+    deleteAnnouncement,
+    saveCoordinator,
+    deleteCoordinator,
     uploadMediaFile,
     resetDemoData,
   } = useFestival();
@@ -70,14 +84,50 @@ export const AdminPage: React.FC = () => {
   const [newMedia, setNewMedia] = useState<{
     title: string;
     media_type: 'image' | 'video';
+    category: MediaCategory;
     url: string;
     caption: string;
     published: boolean;
   }>({
     title: '',
     media_type: 'image',
+    category: 'campus',
     url: '',
     caption: '',
+    published: true,
+  });
+
+  // Announcements form state
+  const [newAnnouncement, setNewAnnouncement] = useState<{
+    title: string;
+    category: AnnouncementCategory;
+    body: string;
+    link_url: string;
+    link_label: string;
+    published: boolean;
+  }>({
+    title: '',
+    category: 'Update',
+    body: '',
+    link_url: '',
+    link_label: '',
+    published: true,
+  });
+
+  // Coordinator form state
+  const [newCoord, setNewCoord] = useState<{
+    name: string;
+    role: string;
+    department: string;
+    email: string;
+    phone: string;
+    published: boolean;
+  }>({
+    name: '',
+    role: '',
+    department: '',
+    email: '',
+    phone: '',
     published: true,
   });
 
@@ -176,7 +226,15 @@ export const AdminPage: React.FC = () => {
       setStatusMsg({ type: 'err', text: 'Inauguration date/time must be a valid ISO timestamp.' });
       return;
     }
-    const res = await updateFestivalInfo(infoForm);
+    if (infoForm.maps_url && !isValidHttpUrl(infoForm.maps_url)) {
+      setStatusMsg({ type: 'err', text: 'Maps URL must start with http:// or https://.' });
+      return;
+    }
+    const res = await updateFestivalInfo({
+      ...infoForm,
+      maps_url: infoForm.maps_url?.trim() || null,
+      entrance_parking_notes: infoForm.entrance_parking_notes?.trim() || null,
+    });
     if (res.error) {
       setStatusMsg({ type: 'err', text: res.error });
     } else {
@@ -214,6 +272,7 @@ export const AdminPage: React.FC = () => {
       id: crypto.randomUUID ? crypto.randomUUID() : `media-${Date.now()}`,
       title: newMedia.title.trim(),
       media_type: newMedia.media_type,
+      category: newMedia.category,
       url: newMedia.url.trim(),
       caption: newMedia.caption.trim() || null,
       display_order: mediaItems.length + 1,
@@ -225,7 +284,77 @@ export const AdminPage: React.FC = () => {
       setStatusMsg({ type: 'err', text: res.error });
     } else {
       setStatusMsg({ type: 'ok', text: 'Media item added.' });
-      setNewMedia({ title: '', media_type: 'image', url: '', caption: '', published: true });
+      setNewMedia({
+        title: '',
+        media_type: 'image',
+        category: 'campus',
+        url: '',
+        caption: '',
+        published: true,
+      });
+    }
+  };
+
+  const handleAnnouncementAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    if (!newAnnouncement.title.trim() || !newAnnouncement.body.trim()) {
+      setStatusMsg({ type: 'err', text: 'Announcement title and message are required.' });
+      return;
+    }
+    if (newAnnouncement.link_url.trim() && !isValidHttpUrl(newAnnouncement.link_url)) {
+      setStatusMsg({ type: 'err', text: 'Link URL must start with http:// or https://.' });
+      return;
+    }
+    const item: Announcement = {
+      id: crypto.randomUUID ? crypto.randomUUID() : `ann-${Date.now()}`,
+      title: newAnnouncement.title.trim(),
+      category: newAnnouncement.category,
+      body: newAnnouncement.body.trim(),
+      link_url: newAnnouncement.link_url.trim() || null,
+      link_label: newAnnouncement.link_label.trim() || null,
+      display_order: announcements.length + 1,
+      published: newAnnouncement.published,
+    };
+    const res = await saveAnnouncement(item);
+    if (res.error) {
+      setStatusMsg({ type: 'err', text: res.error });
+    } else {
+      setStatusMsg({ type: 'ok', text: 'Announcement saved.' });
+      setNewAnnouncement({
+        title: '',
+        category: 'Update',
+        body: '',
+        link_url: '',
+        link_label: '',
+        published: true,
+      });
+    }
+  };
+
+  const handleCoordAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    if (!newCoord.name.trim() || !newCoord.role.trim()) {
+      setStatusMsg({ type: 'err', text: 'Coordinator name and role are required.' });
+      return;
+    }
+    const item: Coordinator = {
+      id: crypto.randomUUID ? crypto.randomUUID() : `coord-${Date.now()}`,
+      name: newCoord.name.trim(),
+      role: newCoord.role.trim(),
+      department: newCoord.department.trim() || null,
+      email: newCoord.email.trim() || null,
+      phone: newCoord.phone.trim() || null,
+      display_order: coordinators.length + 1,
+      published: newCoord.published,
+    };
+    const res = await saveCoordinator(item);
+    if (res.error) {
+      setStatusMsg({ type: 'err', text: res.error });
+    } else {
+      setStatusMsg({ type: 'ok', text: 'Coordinator contact added.' });
+      setNewCoord({ name: '', role: '', department: '', email: '', phone: '', published: true });
     }
   };
 
@@ -345,6 +474,24 @@ export const AdminPage: React.FC = () => {
                 onClick={() => setActiveTab('media')}
               >
                 Media Gallery ({mediaItems.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'announcements'}
+                className={`admin-tab ${activeTab === 'announcements' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('announcements')}
+              >
+                Announcements ({announcements.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'contacts'}
+                className={`admin-tab ${activeTab === 'contacts' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('contacts')}
+              >
+                Help &amp; Contacts ({coordinators.length})
               </button>
 
               {isDemoMode && (
@@ -681,6 +828,39 @@ export const AdminPage: React.FC = () => {
                   />
                 </div>
 
+                <div className="admin-grid-2">
+                  <div className="admin-field">
+                    <label htmlFor="info-maps-url">
+                      Verified Google Maps URL (optional; defaults to campus search)
+                    </label>
+                    <input
+                      id="info-maps-url"
+                      type="url"
+                      placeholder="https://maps.google.com/..."
+                      value={infoForm.maps_url || ''}
+                      onChange={(e) =>
+                        setInfoForm({ ...infoForm, maps_url: e.target.value || null })
+                      }
+                    />
+                  </div>
+                  <div className="admin-field">
+                    <label htmlFor="info-entrance-parking">
+                      Entrance &amp; Parking Instructions (organiser-confirmed)
+                    </label>
+                    <input
+                      id="info-entrance-parking"
+                      placeholder="e.g. Enter via Main Gate 1; student parking near Block C"
+                      value={infoForm.entrance_parking_notes || ''}
+                      onChange={(e) =>
+                        setInfoForm({
+                          ...infoForm,
+                          entrance_parking_notes: e.target.value || null,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
                 <div className="admin-field">
                   <label htmlFor="info-about">About Paragraphs (one per blank-line-separated block)</label>
                   <textarea
@@ -738,6 +918,26 @@ export const AdminPage: React.FC = () => {
                         <option value="video">Video (YouTube / Vimeo / MP4)</option>
                       </select>
                     </div>
+                  </div>
+
+                  <div className="admin-field">
+                    <label htmlFor="media-category">Gallery Label / Category</label>
+                    <select
+                      id="media-category"
+                      value={newMedia.category}
+                      onChange={(e) =>
+                        setNewMedia({
+                          ...newMedia,
+                          category: e.target.value as MediaCategory,
+                        })
+                      }
+                    >
+                      <option value="campus">Campus Photo</option>
+                      <option value="poster">Official Poster</option>
+                      <option value="teaser">Teaser Video</option>
+                      <option value="previous_year">Previous Year Photograph (Labeled)</option>
+                      <option value="highlight">Festival Highlight</option>
+                    </select>
                   </div>
 
                   <div className="admin-field">
@@ -829,6 +1029,260 @@ export const AdminPage: React.FC = () => {
                             style={{ borderColor: 'rgba(226, 92, 92, 0.4)', color: '#e25c5c' }}
                             onClick={() => deleteMediaItem(m.id)}
                             aria-label={`Delete ${m.title}`}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ANNOUNCEMENTS TAB */}
+            {activeTab === 'announcements' && (
+              <div className="admin-section">
+                <form onSubmit={handleAnnouncementAdd} className="admin-card" style={{ marginBottom: '1.5rem' }}>
+                  <h2 style={{ margin: '0 0 1rem', fontFamily: 'var(--font-heading)' }}>
+                    Publish Official Announcement
+                  </h2>
+                  <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', color: 'var(--ivory-muted)' }}>
+                    The public Announcements section stays hidden until at least one item is published.
+                  </p>
+
+                  <div className="admin-grid-2">
+                    <div className="admin-field">
+                      <label htmlFor="ann-title">Title *</label>
+                      <input
+                        id="ann-title"
+                        value={newAnnouncement.title}
+                        onChange={(e) => setNewAnnouncement({ ...newAnnouncement, title: e.target.value })}
+                        placeholder="e.g. Registrations Now Open"
+                        required
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label htmlFor="ann-cat">Category</label>
+                      <select
+                        id="ann-cat"
+                        value={newAnnouncement.category}
+                        onChange={(e) =>
+                          setNewAnnouncement({
+                            ...newAnnouncement,
+                            category: e.target.value as AnnouncementCategory,
+                          })
+                        }
+                      >
+                        <option value="Registration">Registration</option>
+                        <option value="Schedule">Schedule</option>
+                        <option value="Update">Update</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="admin-field">
+                    <label htmlFor="ann-body">Message *</label>
+                    <textarea
+                      id="ann-body"
+                      rows={3}
+                      value={newAnnouncement.body}
+                      onChange={(e) => setNewAnnouncement({ ...newAnnouncement, body: e.target.value })}
+                      placeholder="Short factual update for visitors and participants..."
+                      required
+                    />
+                  </div>
+
+                  <div className="admin-grid-2">
+                    <div className="admin-field">
+                      <label htmlFor="ann-link">Optional Link URL (https://...)</label>
+                      <input
+                        id="ann-link"
+                        type="url"
+                        value={newAnnouncement.link_url}
+                        onChange={(e) => setNewAnnouncement({ ...newAnnouncement, link_url: e.target.value })}
+                        placeholder="https://..."
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label htmlFor="ann-link-label">Optional Link Label</label>
+                      <input
+                        id="ann-link-label"
+                        value={newAnnouncement.link_label}
+                        onChange={(e) => setNewAnnouncement({ ...newAnnouncement, link_label: e.target.value })}
+                        placeholder="View schedule"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="admin-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={newAnnouncement.published}
+                      onChange={(e) => setNewAnnouncement({ ...newAnnouncement, published: e.target.checked })}
+                    />
+                    <span>Publish immediately</span>
+                  </label>
+
+                  <div style={{ marginTop: '1rem' }}>
+                    <button type="submit" className="btn-gold">
+                      Add Announcement
+                    </button>
+                  </div>
+                </form>
+
+                <div className="admin-list">
+                  {announcements.length === 0 ? (
+                    <p style={{ color: 'var(--ivory-dim)' }}>
+                      No announcements yet. The Announcements section is hidden on the public page.
+                    </p>
+                  ) : (
+                    announcements.map((a) => (
+                      <div key={a.id} className="admin-list-row">
+                        <div>
+                          <div style={{ fontWeight: 600 }}>
+                            [{a.category}] {a.title}{' '}
+                            <span className={`admin-pill ${a.published ? 'is-pub' : 'is-draft'}`}>
+                              {a.published ? 'Published' : 'Hidden'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.84rem', color: 'var(--ivory-dim)' }}>{a.body}</div>
+                        </div>
+                        <div className="admin-row-actions">
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+                            onClick={() => saveAnnouncement({ ...a, published: !a.published })}
+                          >
+                            {a.published ? 'Hide' : 'Publish'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost admin-icon-btn"
+                            style={{ borderColor: 'rgba(226, 92, 92, 0.4)', color: '#e25c5c' }}
+                            onClick={() => deleteAnnouncement(a.id)}
+                            aria-label={`Delete ${a.title}`}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* HELP & CONTACTS TAB */}
+            {activeTab === 'contacts' && (
+              <div className="admin-section">
+                <form onSubmit={handleCoordAdd} className="admin-card" style={{ marginBottom: '1.5rem' }}>
+                  <h2 style={{ margin: '0 0 1rem', fontFamily: 'var(--font-heading)' }}>
+                    Add Approved Coordinator Contact
+                  </h2>
+
+                  <div className="admin-grid-2">
+                    <div className="admin-field">
+                      <label htmlFor="coord-name">Coordinator Name *</label>
+                      <input
+                        id="coord-name"
+                        value={newCoord.name}
+                        onChange={(e) => setNewCoord({ ...newCoord, name: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label htmlFor="coord-role">Role *</label>
+                      <input
+                        id="coord-role"
+                        value={newCoord.role}
+                        onChange={(e) => setNewCoord({ ...newCoord, role: e.target.value })}
+                        placeholder="e.g. Faculty Convener / Student Coordinator"
+                        required
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label htmlFor="coord-dept">Department / Scope (optional)</label>
+                      <input
+                        id="coord-dept"
+                        value={newCoord.department}
+                        onChange={(e) => setNewCoord({ ...newCoord, department: e.target.value })}
+                        placeholder="e.g. Central Organising Committee"
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label htmlFor="coord-email">Official Email (optional)</label>
+                      <input
+                        id="coord-email"
+                        type="email"
+                        value={newCoord.email}
+                        onChange={(e) => setNewCoord({ ...newCoord, email: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="admin-field">
+                    <label htmlFor="coord-phone">Phone Number (optional)</label>
+                    <input
+                      id="coord-phone"
+                      type="tel"
+                      value={newCoord.phone}
+                      onChange={(e) => setNewCoord({ ...newCoord, phone: e.target.value })}
+                      placeholder="+91 ..."
+                    />
+                  </div>
+
+                  <label className="admin-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={newCoord.published}
+                      onChange={(e) => setNewCoord({ ...newCoord, published: e.target.checked })}
+                    />
+                    <span>Publish immediately to Help &amp; Contact</span>
+                  </label>
+
+                  <div style={{ marginTop: '1rem' }}>
+                    <button type="submit" className="btn-gold">
+                      Add Coordinator
+                    </button>
+                  </div>
+                </form>
+
+                <div className="admin-list">
+                  {coordinators.length === 0 ? (
+                    <p style={{ color: 'var(--ivory-dim)' }}>
+                      No approved coordinators added yet. Add only verified coordinator names, emails, and phone numbers.
+                    </p>
+                  ) : (
+                    coordinators.map((c) => (
+                      <div key={c.id} className="admin-list-row">
+                        <div>
+                          <div style={{ fontWeight: 600 }}>
+                            {c.name} — {c.role}{' '}
+                            <span className={`admin-pill ${c.published ? 'is-pub' : 'is-draft'}`}>
+                              {c.published ? 'Published' : 'Hidden'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.84rem', color: 'var(--ivory-dim)' }}>
+                            {[c.department, c.email, c.phone].filter(Boolean).join(' · ') || 'No direct contact fields'}
+                          </div>
+                        </div>
+                        <div className="admin-row-actions">
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+                            onClick={() => saveCoordinator({ ...c, published: !c.published })}
+                          >
+                            {c.published ? 'Hide' : 'Publish'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost admin-icon-btn"
+                            style={{ borderColor: 'rgba(226, 92, 92, 0.4)', color: '#e25c5c' }}
+                            onClick={() => deleteCoordinator(c.id)}
+                            aria-label={`Delete ${c.name}`}
                           >
                             <Trash2 size={15} />
                           </button>

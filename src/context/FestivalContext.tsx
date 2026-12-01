@@ -1,12 +1,20 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
-import type { Department, FestivalInfo, MediaItem } from '../types/festival';
-import { SEED_DEPARTMENTS, SEED_FESTIVAL_INFO, SEED_MEDIA } from '../data/seed';
+import type { Announcement, Coordinator, Department, FestivalInfo, MediaItem } from '../types/festival';
+import {
+  SEED_ANNOUNCEMENTS,
+  SEED_COORDINATORS,
+  SEED_DEPARTMENTS,
+  SEED_FESTIVAL_INFO,
+  SEED_MEDIA,
+} from '../data/seed';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const DEMO_STORAGE_KEYS = {
   info: 'strides_2k27_demo_info',
   depts: 'strides_2k27_demo_departments',
   media: 'strides_2k27_demo_media',
+  announcements: 'strides_2k27_demo_announcements',
+  coordinators: 'strides_2k27_demo_coordinators',
   session: 'strides_2k27_demo_admin',
 };
 
@@ -21,6 +29,10 @@ interface FestivalContextValue {
   publishedDepartments: Department[];
   mediaItems: MediaItem[];
   publishedMedia: MediaItem[];
+  announcements: Announcement[];
+  publishedAnnouncements: Announcement[];
+  coordinators: Coordinator[];
+  publishedCoordinators: Coordinator[];
   loading: boolean;
   isDemoMode: boolean;
   adminUser: AdminUser | null;
@@ -34,6 +46,10 @@ interface FestivalContextValue {
   updateFestivalInfo: (info: FestivalInfo) => Promise<{ error: string | null }>;
   saveMediaItem: (item: MediaItem) => Promise<{ error: string | null }>;
   deleteMediaItem: (id: string) => Promise<{ error: string | null }>;
+  saveAnnouncement: (item: Announcement) => Promise<{ error: string | null }>;
+  deleteAnnouncement: (id: string) => Promise<{ error: string | null }>;
+  saveCoordinator: (item: Coordinator) => Promise<{ error: string | null }>;
+  deleteCoordinator: (id: string) => Promise<{ error: string | null }>;
   uploadMediaFile: (
     file: File,
     folder: string,
@@ -65,6 +81,12 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
   const [mediaItems, setMediaItems] = useState<MediaItem[]>(() =>
     isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.media, SEED_MEDIA) : SEED_MEDIA
+  );
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
+    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.announcements, SEED_ANNOUNCEMENTS) : SEED_ANNOUNCEMENTS
+  );
+  const [coordinators, setCoordinators] = useState<Coordinator[]>(() =>
+    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.coordinators, SEED_COORDINATORS) : SEED_COORDINATORS
   );
   const [loading, setLoading] = useState<boolean>(!isDemoMode);
 
@@ -104,10 +126,12 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!supabase) return;
     setLoading(true);
     try {
-      const [infoRes, deptRes, mediaRes] = await Promise.all([
+      const [infoRes, deptRes, mediaRes, annRes, coordRes] = await Promise.all([
         supabase.from('festival_info').select('*').eq('id', 'strides-2k27').maybeSingle(),
         supabase.from('departments').select('*').order('display_order', { ascending: true }),
         supabase.from('media_items').select('*').order('display_order', { ascending: true }),
+        supabase.from('announcements').select('*').order('display_order', { ascending: true }),
+        supabase.from('coordinators').select('*').order('display_order', { ascending: true }),
       ]);
 
       if (infoRes.data) {
@@ -118,6 +142,12 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       if (mediaRes.data) {
         setMediaItems(mediaRes.data as MediaItem[]);
+      }
+      if (annRes.data) {
+        setAnnouncements(annRes.data as Announcement[]);
+      }
+      if (coordRes.data) {
+        setCoordinators(coordRes.data as Coordinator[]);
       }
     } finally {
       setLoading(false);
@@ -325,6 +355,86 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [isDemoMode, fetchSupabaseData]
   );
 
+  const saveAnnouncement = useCallback(
+    async (item: Announcement): Promise<{ error: string | null }> => {
+      if (isDemoMode || !supabase) {
+        setAnnouncements((prev) => {
+          const exists = prev.some((a) => a.id === item.id);
+          const next = exists ? prev.map((a) => (a.id === item.id ? item : a)) : [...prev, item];
+          const sorted = [...next].sort((a, b) => a.display_order - b.display_order);
+          localStorage.setItem(DEMO_STORAGE_KEYS.announcements, JSON.stringify(sorted));
+          return sorted;
+        });
+        return { error: null };
+      }
+
+      const { error } = await supabase.from('announcements').upsert(item, { onConflict: 'id' });
+      if (error) return { error: error.message };
+      await fetchSupabaseData();
+      return { error: null };
+    },
+    [isDemoMode, fetchSupabaseData]
+  );
+
+  const deleteAnnouncement = useCallback(
+    async (id: string): Promise<{ error: string | null }> => {
+      if (isDemoMode || !supabase) {
+        setAnnouncements((prev) => {
+          const next = prev.filter((a) => a.id !== id);
+          localStorage.setItem(DEMO_STORAGE_KEYS.announcements, JSON.stringify(next));
+          return next;
+        });
+        return { error: null };
+      }
+
+      const { error } = await supabase.from('announcements').delete().eq('id', id);
+      if (error) return { error: error.message };
+      await fetchSupabaseData();
+      return { error: null };
+    },
+    [isDemoMode, fetchSupabaseData]
+  );
+
+  const saveCoordinator = useCallback(
+    async (item: Coordinator): Promise<{ error: string | null }> => {
+      if (isDemoMode || !supabase) {
+        setCoordinators((prev) => {
+          const exists = prev.some((c) => c.id === item.id);
+          const next = exists ? prev.map((c) => (c.id === item.id ? item : c)) : [...prev, item];
+          const sorted = [...next].sort((a, b) => a.display_order - b.display_order);
+          localStorage.setItem(DEMO_STORAGE_KEYS.coordinators, JSON.stringify(sorted));
+          return sorted;
+        });
+        return { error: null };
+      }
+
+      const { error } = await supabase.from('coordinators').upsert(item, { onConflict: 'id' });
+      if (error) return { error: error.message };
+      await fetchSupabaseData();
+      return { error: null };
+    },
+    [isDemoMode, fetchSupabaseData]
+  );
+
+  const deleteCoordinator = useCallback(
+    async (id: string): Promise<{ error: string | null }> => {
+      if (isDemoMode || !supabase) {
+        setCoordinators((prev) => {
+          const next = prev.filter((c) => c.id !== id);
+          localStorage.setItem(DEMO_STORAGE_KEYS.coordinators, JSON.stringify(next));
+          return next;
+        });
+        return { error: null };
+      }
+
+      const { error } = await supabase.from('coordinators').delete().eq('id', id);
+      if (error) return { error: error.message };
+      await fetchSupabaseData();
+      return { error: null };
+    },
+    [isDemoMode, fetchSupabaseData]
+  );
+
   const uploadMediaFile = useCallback(
     async (
       file: File,
@@ -377,9 +487,13 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     localStorage.removeItem(DEMO_STORAGE_KEYS.info);
     localStorage.removeItem(DEMO_STORAGE_KEYS.depts);
     localStorage.removeItem(DEMO_STORAGE_KEYS.media);
+    localStorage.removeItem(DEMO_STORAGE_KEYS.announcements);
+    localStorage.removeItem(DEMO_STORAGE_KEYS.coordinators);
     setFestivalInfo(SEED_FESTIVAL_INFO);
     setDepartments(SEED_DEPARTMENTS);
     setMediaItems(SEED_MEDIA);
+    setAnnouncements(SEED_ANNOUNCEMENTS);
+    setCoordinators(SEED_COORDINATORS);
   }, [isDemoMode]);
 
   const sortedDepartments = useMemo(
@@ -402,12 +516,36 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [sortedMedia]
   );
 
+  const sortedAnnouncements = useMemo(
+    () => [...announcements].sort((a, b) => a.display_order - b.display_order),
+    [announcements]
+  );
+
+  const publishedAnnouncements = useMemo(
+    () => sortedAnnouncements.filter((a) => a.published),
+    [sortedAnnouncements]
+  );
+
+  const sortedCoordinators = useMemo(
+    () => [...coordinators].sort((a, b) => a.display_order - b.display_order),
+    [coordinators]
+  );
+
+  const publishedCoordinators = useMemo(
+    () => sortedCoordinators.filter((c) => c.published),
+    [sortedCoordinators]
+  );
+
   const value: FestivalContextValue = {
     festivalInfo,
     departments: sortedDepartments,
     publishedDepartments,
     mediaItems: sortedMedia,
     publishedMedia,
+    announcements: sortedAnnouncements,
+    publishedAnnouncements,
+    coordinators: sortedCoordinators,
+    publishedCoordinators,
     loading,
     isDemoMode,
     adminUser,
@@ -421,6 +559,10 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     updateFestivalInfo,
     saveMediaItem,
     deleteMediaItem,
+    saveAnnouncement,
+    deleteAnnouncement,
+    saveCoordinator,
+    deleteCoordinator,
     uploadMediaFile,
     resetDemoData,
   };

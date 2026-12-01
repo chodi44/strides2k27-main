@@ -55,7 +55,7 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
         )}
         <div className="dept-card__cover-scrim" aria-hidden="true" />
 
-        {department.logo_url ? (
+        {department.logo_url && (
           <div className="dept-card__logo-wrap">
             <img
               src={department.logo_url}
@@ -63,10 +63,6 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
               loading="lazy"
               className="dept-card__logo-img"
             />
-          </div>
-        ) : (
-          <div className="dept-card__track-pill" aria-hidden="true">
-            TRACK {String(index + 1).padStart(2, '0')}
           </div>
         )}
       </div>

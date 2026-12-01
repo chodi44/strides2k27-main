@@ -1,4 +1,4 @@
-import type { Department, FestivalInfo, MediaItem } from '../types/festival';
+import type { Announcement, Coordinator, Department, FestivalInfo, MediaItem } from '../types/festival';
 
 export const SEED_FESTIVAL_INFO: FestivalInfo = {
   id: 'strides-2k27',
@@ -8,6 +8,8 @@ export const SEED_FESTIVAL_INFO: FestivalInfo = {
   location: 'Surampalem, near Peddapuram, Kakinada district, Andhra Pradesh',
   tagline: 'Exploring the Technology Frontiers',
   inauguration_at: '2027-01-08T09:00:00+05:30',
+  maps_url: null,
+  entrance_parking_notes: null,
   about_paragraphs: [
     'STRIDES 2K27 brings together engineering talent, creative thinking, and a shared curiosity for technology at Pragati University. Taking place on 8–9 January 2027, the festival connects engineering departments through their individual festival identities.',
     'Guided by the theme “Exploring the Technology Frontiers,” STRIDES offers a platform for students to exchange ideas, showcase their abilities, and explore department-led activities.',
@@ -130,3 +132,9 @@ export const SEED_DEPARTMENTS: Department[] = [
 
 // Intentionally empty by default: gallery hides automatically until organisers publish media.
 export const SEED_MEDIA: MediaItem[] = [];
+
+// Intentionally empty by default: announcements hide automatically when none are published.
+export const SEED_ANNOUNCEMENTS: Announcement[] = [];
+
+// Intentionally empty by default: populated only with organiser-approved coordinator contacts.
+export const SEED_COORDINATORS: Coordinator[] = [];

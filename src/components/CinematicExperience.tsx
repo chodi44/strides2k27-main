@@ -400,12 +400,12 @@ export const CinematicExperience: React.FC = () => {
           <div className="container exp-captions-layer" aria-hidden="true">
             <div ref={capCircuitsRef} className="exp-side-caption exp-side-caption--left">
               <span className="section-eyebrow">01 · Circuits</span>
-              <h2>Precision Signal &amp; Logic</h2>
+              <h2>Where ideas become circuits.</h2>
             </div>
 
             <div ref={capStructuresRef} className="exp-side-caption exp-side-caption--right">
               <span className="section-eyebrow">02 · Structures</span>
-              <h2>Engineered Scale &amp; Form</h2>
+              <h2>Design. Build. Transform.</h2>
             </div>
 
             <div ref={capIntelRef} className="exp-side-caption exp-side-caption--left">
@@ -423,7 +423,7 @@ export const CinematicExperience: React.FC = () => {
 
             <div ref={capFindYoursRef} className="exp-side-caption exp-side-caption--center">
               <span className="section-eyebrow">05 · Portal</span>
-              <h2>Find Yours</h2>
+              <h2>Find your festival.</h2>
             </div>
           </div>
         )}

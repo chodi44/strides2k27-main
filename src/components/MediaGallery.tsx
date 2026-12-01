@@ -1,6 +1,15 @@
 import React from 'react';
 import { useFestival } from '../context/FestivalContext';
 import { isValidHttpUrl, parseVideoUrl } from '../lib/validators';
+import type { MediaCategory } from '../types/festival';
+
+const CATEGORY_LABELS: Record<MediaCategory, { label: string; isArchive?: boolean }> = {
+  campus: { label: 'Campus Photo' },
+  poster: { label: 'Official Poster' },
+  teaser: { label: 'Teaser Video' },
+  previous_year: { label: 'Previous Year Photo', isArchive: true },
+  highlight: { label: 'Festival Highlight' },
+};
 
 export const MediaGallery: React.FC = () => {
   const { publishedMedia } = useFestival();
@@ -21,9 +30,9 @@ export const MediaGallery: React.FC = () => {
       }}
     >
       <div className="container">
-        <p className="section-eyebrow">Official Highlights</p>
+        <p className="section-eyebrow">Campus, Posters &amp; Highlights</p>
         <h2 id="gallery-heading" className="section-title">
-          Published Media Gallery
+          Festival Preview Gallery
         </h2>
 
         <div
@@ -35,6 +44,32 @@ export const MediaGallery: React.FC = () => {
           }}
         >
           {publishedMedia.map((item) => {
+            const catMeta = item.category ? CATEGORY_LABELS[item.category] : null;
+            const badge = catMeta && (
+              <span
+                style={{
+                  display: 'inline-block',
+                  padding: '0.22rem 0.65rem',
+                  borderRadius: '999px',
+                  fontSize: '0.7rem',
+                  fontFamily: 'var(--font-heading)',
+                  fontWeight: 600,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  marginBottom: '0.55rem',
+                  background: catMeta.isArchive
+                    ? 'rgba(224, 145, 42, 0.18)'
+                    : 'rgba(212, 175, 55, 0.12)',
+                  border: catMeta.isArchive
+                    ? '1px solid rgba(224, 145, 42, 0.45)'
+                    : '1px solid rgba(212, 175, 55, 0.3)',
+                  color: catMeta.isArchive ? '#f6b85d' : 'var(--gold-bright)',
+                }}
+              >
+                {catMeta.label}
+              </span>
+            );
+
             if (item.media_type === 'image') {
               if (!isValidHttpUrl(item.url) && !item.url.startsWith('data:image/')) return null;
               return (
@@ -59,6 +94,7 @@ export const MediaGallery: React.FC = () => {
                     }}
                   />
                   <figcaption style={{ padding: '1rem 1.25rem' }}>
+                    {badge}
                     <div style={{ fontWeight: 600, color: 'var(--ivory)' }}>{item.title}</div>
                     {item.caption && (
                       <div style={{ fontSize: '0.9rem', color: 'var(--ivory-muted)', marginTop: '0.25rem' }}>
@@ -102,6 +138,7 @@ export const MediaGallery: React.FC = () => {
                   />
                 )}
                 <figcaption style={{ padding: '1rem 1.25rem' }}>
+                  {badge}
                   <div style={{ fontWeight: 600, color: 'var(--ivory)' }}>{item.title}</div>
                   {item.caption && (
                     <div style={{ fontSize: '0.9rem', color: 'var(--ivory-muted)', marginTop: '0.25rem' }}>
