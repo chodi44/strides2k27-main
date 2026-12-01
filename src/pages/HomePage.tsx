@@ -15,10 +15,10 @@ export const HomePage: React.FC = () => {
       <Header />
       <main id="main-content">
         <CinematicExperience />
+        <DatesCountdown />
         <AboutSection />
         <DepartmentExplorer />
         <MediaGallery />
-        <DatesCountdown />
       </main>
       <Footer />
     </>

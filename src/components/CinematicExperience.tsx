@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowDown, ChevronDown, Compass } from 'lucide-react';
+import { ChevronDown, Compass } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import './CinematicExperience.css';
