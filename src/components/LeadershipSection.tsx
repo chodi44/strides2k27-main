@@ -1,5 +1,11 @@
 import React from 'react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import './LeadershipSection.css';
+
+interface LeadershipSectionProps {
+  standalone?: boolean;
+}
 
 interface LeadershipProfile {
   id: string;
@@ -53,22 +59,50 @@ const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
   },
 ];
 
-export const LeadershipSection: React.FC = () => {
+export const LeadershipSection: React.FC<LeadershipSectionProps> = ({ standalone = false }) => {
   return (
     <section
       id="leadership"
       className="leadership-section section-pad"
       aria-labelledby="leadership-heading"
+      style={standalone ? { paddingTop: 'calc(var(--nav-height) + 2.5rem)', minHeight: 'calc(100vh - 180px)' } : undefined}
     >
       <div className="container">
-        <div className="leadership-header">
-          <p className="section-eyebrow">Pragati Institutional Leadership</p>
-          <h2 id="leadership-heading" className="section-title">
-            Institutional Leadership
-          </h2>
-          <p className="section-lead">
-            Academic and management leadership supporting Pragati’s student community and technical initiatives.
-          </p>
+        <div
+          className="leadership-header"
+          style={{
+            maxWidth: 'none',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            gap: '1.25rem',
+          }}
+        >
+          <div style={{ maxWidth: '68ch' }}>
+            {standalone && (
+              <div style={{ marginBottom: '1.25rem' }}>
+                <Link to="/" className="btn-ghost" style={{ padding: '0.45rem 0.95rem', fontSize: '0.82rem' }}>
+                  <ArrowLeft size={15} aria-hidden="true" />
+                  <span>Back to STRIDES 2K27</span>
+                </Link>
+              </div>
+            )}
+            <p className="section-eyebrow">Pragati Institutional Leadership</p>
+            <h2 id="leadership-heading" className="section-title">
+              Institutional Leadership
+            </h2>
+            <p className="section-lead" style={{ marginBottom: 0 }}>
+              Academic and management leadership supporting Pragati’s student community and technical initiatives.
+            </p>
+          </div>
+
+          {!standalone && (
+            <Link to="/leadership" className="btn-ghost">
+              <span>View Leadership Page</span>
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          )}
         </div>
 
         <div className="leadership-grid">

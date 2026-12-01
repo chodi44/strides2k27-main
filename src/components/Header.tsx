@@ -152,12 +152,12 @@ export const Header: React.FC = () => {
           <a href="/#about" onClick={(e) => handleNavClick(e, '#about')}>
             About STRIDES
           </a>
-          <a href="/#leadership" onClick={(e) => handleNavClick(e, '#leadership')}>
-            Institutional Leadership
-          </a>
           <a href="/#departments" onClick={(e) => handleNavClick(e, '#departments')}>
             Departments
           </a>
+          <Link to="/leadership" onClick={() => setMenuOpen(false)}>
+            Institutional Leadership
+          </Link>
           <a href="/#contact" onClick={(e) => handleNavClick(e, '#contact')}>
             Help &amp; Contact
           </a>

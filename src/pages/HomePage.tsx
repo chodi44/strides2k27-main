@@ -21,9 +21,9 @@ export const HomePage: React.FC = () => {
         <DatesCountdown />
         <AnnouncementsSection />
         <AboutSection />
-        <LeadershipSection />
         <DepartmentExplorer />
         <MediaGallery />
+        <LeadershipSection />
         <HelpContactSection />
       </main>
       <Footer />
