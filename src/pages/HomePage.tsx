@@ -4,6 +4,7 @@ import { CinematicExperience } from '../components/CinematicExperience';
 import { DatesCountdown } from '../components/DatesCountdown';
 import { AnnouncementsSection } from '../components/AnnouncementsSection';
 import { AboutSection } from '../components/AboutSection';
+import { LeadershipSection } from '../components/LeadershipSection';
 import { DepartmentExplorer } from '../components/DepartmentExplorer';
 import { MediaGallery } from '../components/MediaGallery';
 import { HelpContactSection } from '../components/HelpContactSection';
@@ -20,6 +21,7 @@ export const HomePage: React.FC = () => {
         <DatesCountdown />
         <AnnouncementsSection />
         <AboutSection />
+        <LeadershipSection />
         <DepartmentExplorer />
         <MediaGallery />
         <HelpContactSection />

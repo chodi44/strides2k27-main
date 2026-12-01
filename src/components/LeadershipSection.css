@@ -1,0 +1,116 @@
+.leadership-section {
+  background: linear-gradient(180deg, #191b20 0%, #1d2027 50%, #191b20 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  scroll-margin-top: var(--nav-height);
+}
+
+.leadership-header {
+  max-width: 68ch;
+  margin-bottom: 2.25rem;
+}
+
+.leadership-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.25rem;
+}
+
+.leader-card {
+  flex: 1 1 250px;
+  max-width: 310px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #242730 0%, #1d2028 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+@media (min-width: 1180px) {
+  .leadership-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+
+  .leader-card {
+    max-width: none;
+  }
+}
+
+.leader-card:hover {
+  border-color: rgba(212, 175, 55, 0.42);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.34), 0 0 24px rgba(212, 175, 55, 0.09);
+}
+
+.leader-card__portrait {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 4.35;
+  background: #17191f;
+  overflow: hidden;
+}
+
+.leader-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.leader-card:hover .leader-card__img {
+  transform: scale(1.03);
+}
+
+.leader-card__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 62%, rgba(29, 32, 40, 0.92) 100%);
+  pointer-events: none;
+}
+
+.leader-card__body {
+  padding: 0.95rem 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.leader-card__role {
+  display: inline-block;
+  align-self: flex-start;
+  font-family: var(--font-heading);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  margin-bottom: 0.35rem;
+}
+
+.leader-card__name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ivory);
+  margin: 0 0 0.5rem;
+  line-height: 1.25;
+}
+
+.leader-card__bio {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.56;
+  color: var(--ivory-muted);
+}
+
+@media (max-width: 640px) {
+  .leader-card {
+    flex: 1 1 100%;
+    max-width: 380px;
+  }
+}

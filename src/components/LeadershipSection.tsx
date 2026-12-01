@@ -1,0 +1,99 @@
+import React from 'react';
+import './LeadershipSection.css';
+
+interface LeadershipProfile {
+  id: string;
+  name: string;
+  role: string;
+  photo: string;
+  photoPosition: string;
+  bio: string;
+}
+
+const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
+  {
+    id: 'krishna-rao',
+    name: 'Dr. P. Krishna Rao',
+    role: 'Chairman',
+    photo: '/assets/leadership/Dr-P-Krishna-Rao-Chairman.png',
+    photoPosition: 'center 15%',
+    bio: 'Dr. P. Krishna Rao serves as Chairman and chief mentor of the Pragati group of educational institutions. His work focuses on academic quality, institutional development, and student welfare.',
+  },
+  {
+    id: 'haranatha-babu',
+    name: 'Mr. M. V. Haranatha Babu',
+    role: 'Director (Management)',
+    photo: '/assets/leadership/Mr-M-V-Haranatha-Babu-Director-Management.jpg',
+    photoPosition: 'center 15%',
+    bio: 'Mr. M. V. Haranatha Babu supports institutional management and student development. He encourages curiosity, dialogue, and the exchange of ideas as part of the learning experience.',
+  },
+  {
+    id: 'satish',
+    name: 'Mr. M. Satish',
+    role: 'Vice President',
+    photo: '/assets/leadership/Mr-M-Satish-Vice-President.jpg',
+    photoPosition: 'center 15%',
+    bio: 'Mr. M. Satish supports the growth of Pragati Educational Institutions and its student community. His message emphasises education that inspires, shared responsibility, and continued institutional progress.',
+  },
+  {
+    id: 'satyanarayana',
+    name: 'Dr. K. Satyanarayana',
+    role: 'Director (Academics)',
+    photo: '/assets/leadership/Dr-K-Satyanarayana-Director-Academics.jpeg',
+    photoPosition: 'center 18%',
+    bio: 'Dr. K. Satyanarayana brings teaching, industry, and academic leadership experience to his role. His background includes electrical and electronics engineering, with research interests in power electronic drives and control techniques.',
+  },
+  {
+    id: 'naresh',
+    name: 'Dr. G. Naresh',
+    role: 'Principal',
+    photo: '/assets/leadership/Dr-G-Naresh-Principal.jpeg',
+    photoPosition: '56% 18%',
+    bio: 'Dr. G. Naresh combines academic leadership with teaching and research in electrical and electronics engineering. His research interests include power systems, evolutionary computing, and energy management.',
+  },
+];
+
+export const LeadershipSection: React.FC = () => {
+  return (
+    <section
+      id="leadership"
+      className="leadership-section section-pad"
+      aria-labelledby="leadership-heading"
+    >
+      <div className="container">
+        <div className="leadership-header">
+          <p className="section-eyebrow">Pragati Institutional Leadership</p>
+          <h2 id="leadership-heading" className="section-title">
+            Institutional Leadership
+          </h2>
+          <p className="section-lead">
+            Academic and management leadership supporting Pragati’s student community and technical initiatives.
+          </p>
+        </div>
+
+        <div className="leadership-grid">
+          {INSTITUTIONAL_LEADERSHIP.map((leader) => (
+            <article key={leader.id} className="leader-card">
+              <div className="leader-card__portrait">
+                <img
+                  src={leader.photo}
+                  alt={`${leader.name}, ${leader.role}`}
+                  loading="lazy"
+                  className="leader-card__img"
+                  style={{ objectPosition: leader.photoPosition }}
+                />
+                <div className="leader-card__scrim" aria-hidden="true" />
+              </div>
+
+              <div className="leader-card__body">
+                <span className="leader-card__role">{leader.role}</span>
+                <h3 className="leader-card__name">{leader.name}</h3>
+                <p className="leader-card__bio">{leader.bio}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
