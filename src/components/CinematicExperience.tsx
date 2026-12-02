@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -90,22 +90,107 @@ export const CinematicExperience: React.FC = () => {
   const portalFadeOutRef = useRef<HTMLDivElement | null>(null);
   const deptPreviewRef = useRef<HTMLDivElement | null>(null);
   const livingBgRef = useRef<HTMLDivElement | null>(null);
+  const fallbackLayerRef = useRef<HTMLDivElement | null>(null);
   const emberCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Lazy-load 3D scene after first paint
+  const applyScrollVisuals = useCallback((p: number) => {
+    scrollProgressRef.current = p;
+
+    if (livingBgRef.current) {
+      livingBgRef.current.style.opacity = String(1 - smoothstep(0.06, 0.18, p));
+    }
+
+    // In 2D fallback mode (non-GPU/error), fade static hero logo smoothly on scroll; keep hidden once 3D first frame renders
+    if (fallbackLayerRef.current) {
+      if (webglOk && modelReady && !reducedMotion) {
+        fallbackLayerRef.current.style.opacity = '0';
+      } else {
+        const fade = reducedMotion ? 1 : 1 - smoothstep(0.06, 0.18, p);
+        fallbackLayerRef.current.style.opacity = String(fade);
+      }
+    }
+
+    const eExit = smoothstep(0.01, 0.07, p);
+    const tExit = smoothstep(0.03, 0.09, p);
+    const mExit = smoothstep(0.05, 0.11, p);
+    const sExit = smoothstep(0.015, 0.08, p);
+
+    if (heroEyebrowRef.current) {
+      heroEyebrowRef.current.style.opacity = String(1 - eExit);
+      heroEyebrowRef.current.style.transform = `translate3d(${-eExit * 40}px, 0, 0)`;
+    }
+    if (heroTaglineRef.current) {
+      heroTaglineRef.current.style.opacity = String(1 - tExit);
+      heroTaglineRef.current.style.transform = `translate3d(${-tExit * 50}px, 0, 0)`;
+    }
+    if (heroMetaRef.current) {
+      heroMetaRef.current.style.opacity = String(1 - mExit);
+      heroMetaRef.current.style.transform = `translate3d(${-mExit * 60}px, 0, 0)`;
+    }
+    if (scrollDownRef.current) {
+      scrollDownRef.current.style.opacity = String(1 - sExit);
+      scrollDownRef.current.style.transform = `translate3d(-50%, ${sExit * 24}px, 0)`;
+      scrollDownRef.current.style.pointerEvents = sExit > 0.4 ? 'none' : 'auto';
+    }
+
+    const c1 = computeSideCaption(p, 0.16, 0.19, 0.27, 0.3, 'left');
+    const c2 = computeSideCaption(p, 0.31, 0.34, 0.42, 0.45, 'right');
+    const c3 = computeSideCaption(p, 0.46, 0.49, 0.57, 0.6, 'left');
+    const c4 = computeSideCaption(p, 0.61, 0.64, 0.71, 0.74, 'right');
+    const c5 = computeSideCaption(p, 0.75, 0.78, 0.85, 0.89, 'left');
+
+    const applyCap = (el: HTMLDivElement | null, s: { opacity: number; tx: number }) => {
+      if (!el) return;
+      el.style.opacity = String(s.opacity);
+      el.style.transform = `translate3d(${s.tx}px, 0, 0)`;
+    };
+    applyCap(capCircuitsRef.current, c1);
+    applyCap(capStructuresRef.current, c2);
+    applyCap(capIntelRef.current, c3);
+    applyCap(capDeptsRef.current, c4);
+    applyCap(capFindYoursRef.current, c5);
+
+    const bloomGrow =
+      smoothstep(0.83, 0.92, p) * (1 - smoothstep(0.93, 0.99, p));
+    const darkFade = smoothstep(0.9, 0.99, p);
+
+    if (portalBloomRef.current) {
+      portalBloomRef.current.style.opacity = String(bloomGrow * 0.72);
+      portalBloomRef.current.style.transform = `scale(${(0.7 + bloomGrow * 0.9).toFixed(3)})`;
+    }
+    if (portalFadeOutRef.current) {
+      portalFadeOutRef.current.style.opacity = String(darkFade);
+    }
+    if (deptPreviewRef.current) {
+      const previewReveal = smoothstep(0.89, 0.98, p);
+      deptPreviewRef.current.style.opacity = String(previewReveal);
+      deptPreviewRef.current.style.transform = `scale(${(0.95 + previewReveal * 0.05).toFixed(3)})`;
+    }
+  }, [webglOk, modelReady, reducedMotion]);
+
+  // Mount 3D scene after first paint so initial hero logo renders instantaneously
   useEffect(() => {
     const id = requestAnimationFrame(() => setMount3D(true));
     return () => cancelAnimationFrame(id);
   }, []);
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 860);
-    window.addEventListener('resize', onResize);
+    const onResize = () => {
+      setIsMobile(window.innerWidth <= 860);
+      ScrollTrigger.refresh();
+    };
+    window.addEventListener('resize', onResize, { passive: true });
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
   useEffect(() => {
-    const onVis = () => setIsTabHidden(document.hidden);
+    const onVis = () => {
+      const hidden = document.hidden;
+      setIsTabHidden(hidden);
+      if (!hidden) {
+        ScrollTrigger.refresh();
+      }
+    };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
@@ -115,11 +200,19 @@ export const CinematicExperience: React.FC = () => {
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const obs = new IntersectionObserver(
       (entries) => setIsVisible(entries[0]?.isIntersecting ?? true),
-      { threshold: 0.01 }
+      { threshold: 0.01, rootMargin: '250px 0px' }
     );
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
+
+  // Re-sync scroll progress immediately when returning to viewport or tab
+  useEffect(() => {
+    if (!wrapperRef.current || reducedMotion) return;
+    const rect = wrapperRef.current.getBoundingClientRect();
+    const maxScroll = Math.max(1, wrapperRef.current.offsetHeight - window.innerHeight);
+    applyScrollVisuals(clamp01(-rect.top / maxScroll));
+  }, [isVisible, isTabHidden, reducedMotion, applyScrollVisuals]);
 
   // 70 rising gold ember particles behind hero logo (paused offscreen & reduced-motion)
   useEffect(() => {
@@ -217,95 +310,36 @@ export const CinematicExperience: React.FC = () => {
     gsap.ticker.lagSmoothing(400, 33);
 
     const wrapper = wrapperRef.current;
-    const progressObj = { p: 0 };
+
+    const syncFromScrollY = () => {
+      if (!wrapper) return;
+      const rect = wrapper.getBoundingClientRect();
+      const maxScroll = Math.max(1, wrapper.offsetHeight - window.innerHeight);
+      const p = clamp01(-rect.top / maxScroll);
+      applyScrollVisuals(p);
+    };
 
     const st = wrapper
-      ? gsap.to(progressObj, {
-          p: 1,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: wrapper,
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 1,
-            invalidateOnRefresh: true,
-            onUpdate: () => {
-              const p = progressObj.p;
-              scrollProgressRef.current = p;
-
-              if (livingBgRef.current) {
-                livingBgRef.current.style.opacity = String(1 - smoothstep(0.06, 0.18, p));
-              }
-
-              const eExit = smoothstep(0.01, 0.07, p);
-              const tExit = smoothstep(0.03, 0.09, p);
-              const mExit = smoothstep(0.05, 0.11, p);
-              const sExit = smoothstep(0.015, 0.08, p);
-
-              if (heroEyebrowRef.current) {
-                heroEyebrowRef.current.style.opacity = String(1 - eExit);
-                heroEyebrowRef.current.style.transform = `translate3d(${-eExit * 40}px, 0, 0)`;
-              }
-              if (heroTaglineRef.current) {
-                heroTaglineRef.current.style.opacity = String(1 - tExit);
-                heroTaglineRef.current.style.transform = `translate3d(${-tExit * 50}px, 0, 0)`;
-              }
-              if (heroMetaRef.current) {
-                heroMetaRef.current.style.opacity = String(1 - mExit);
-                heroMetaRef.current.style.transform = `translate3d(${-mExit * 60}px, 0, 0)`;
-              }
-              if (scrollDownRef.current) {
-                scrollDownRef.current.style.opacity = String(1 - sExit);
-                scrollDownRef.current.style.transform = `translate3d(-50%, ${sExit * 24}px, 0)`;
-                scrollDownRef.current.style.pointerEvents = sExit > 0.4 ? 'none' : 'auto';
-              }
-
-              const c1 = computeSideCaption(p, 0.16, 0.19, 0.27, 0.3, 'left');
-              const c2 = computeSideCaption(p, 0.31, 0.34, 0.42, 0.45, 'right');
-              const c3 = computeSideCaption(p, 0.46, 0.49, 0.57, 0.6, 'left');
-              const c4 = computeSideCaption(p, 0.61, 0.64, 0.71, 0.74, 'right');
-              const c5 = computeSideCaption(p, 0.75, 0.78, 0.85, 0.89, 'left');
-
-              const applyCap = (el: HTMLDivElement | null, s: { opacity: number; tx: number }) => {
-                if (!el) return;
-                el.style.opacity = String(s.opacity);
-                el.style.transform = `translate3d(${s.tx}px, 0, 0)`;
-              };
-              applyCap(capCircuitsRef.current, c1);
-              applyCap(capStructuresRef.current, c2);
-              applyCap(capIntelRef.current, c3);
-              applyCap(capDeptsRef.current, c4);
-              applyCap(capFindYoursRef.current, c5);
-
-              // Portal white-gold bloom grows (0.83 -> 0.92), then fades to dark #191B20 over last 10% (0.90 -> 1.00)
-              const bloomGrow =
-                smoothstep(0.83, 0.92, p) * (1 - smoothstep(0.93, 0.99, p));
-              const darkFade = smoothstep(0.9, 0.99, p);
-
-              if (portalBloomRef.current) {
-                portalBloomRef.current.style.opacity = String(bloomGrow * 0.72);
-                portalBloomRef.current.style.transform = `scale(${(0.7 + bloomGrow * 0.9).toFixed(3)})`;
-              }
-              if (portalFadeOutRef.current) {
-                portalFadeOutRef.current.style.opacity = String(darkFade);
-              }
-              if (deptPreviewRef.current) {
-                const previewReveal = smoothstep(0.89, 0.98, p);
-                deptPreviewRef.current.style.opacity = String(previewReveal);
-                deptPreviewRef.current.style.transform = `scale(${(0.95 + previewReveal * 0.05).toFixed(3)})`;
-              }
-            },
-          },
+      ? ScrollTrigger.create({
+          trigger: wrapper,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: 0.65,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => applyScrollVisuals(self.progress),
+          onRefresh: syncFromScrollY,
         })
       : null;
 
+    // Sync immediately in case page refreshed mid-scroll before first ScrollTrigger tick
+    syncFromScrollY();
+
     return () => {
-      st?.scrollTrigger?.kill();
       st?.kill();
       gsap.ticker.remove(tickLenis);
       lenis.destroy();
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, applyScrollVisuals]);
 
   const scrollToDepartments = () => {
     const target = document.getElementById('departments');
@@ -321,7 +355,7 @@ export const CinematicExperience: React.FC = () => {
     });
   };
 
-  const showFallbackImage = !webglOk || !modelReady;
+  const show3DFirstFrame = mount3D && webglOk && !reducedMotion && modelReady;
 
   return (
     <section
@@ -353,17 +387,30 @@ export const CinematicExperience: React.FC = () => {
                   isTabHidden={isTabHidden}
                   isMobile={isMobile}
                   onModelReady={() => setModelReady(true)}
-                  onModelError={() => setWebglOk(false)}
+                  onModelError={() => {
+                    setModelReady(false);
+                    setWebglOk(false);
+                  }}
                 />
               </Suspense>
             </div>
           )}
 
-          {(showFallbackImage || reducedMotion) && (
-            <div className="exp-fallback-layer" aria-hidden="true">
-              <img src="/assets/strides-logo.png" alt="" className="exp-fallback-img" />
-            </div>
-          )}
+          <div
+            ref={fallbackLayerRef}
+            className={`exp-fallback-layer ${show3DFirstFrame ? 'is-hidden' : ''}`}
+            aria-hidden="true"
+          >
+            <img
+              src="/assets/strides-hero-fallback.webp"
+              alt=""
+              width={812}
+              height={300}
+              decoding="sync"
+              fetchPriority="high"
+              className="exp-fallback-img"
+            />
+          </div>
         </div>
 
         {/* Dedicated Hero Copy Band */}

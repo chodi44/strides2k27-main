@@ -119,6 +119,7 @@ export const LeadershipSection: React.FC<LeadershipSectionProps> = ({ standalone
                   src={leader.photo}
                   alt={`${leader.name}, ${leader.role}`}
                   loading="lazy"
+                  decoding="async"
                   className="leader-card__img"
                   style={{ objectPosition: leader.photoPosition }}
                 />

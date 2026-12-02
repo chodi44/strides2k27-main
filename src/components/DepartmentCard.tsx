@@ -42,6 +42,7 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
             src={department.cover_image_url}
             alt={`${department.festival_name} cover`}
             loading="lazy"
+            decoding="async"
             className="dept-card__cover-img"
           />
         ) : (
@@ -61,6 +62,7 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
               src={department.logo_url}
               alt={`${department.festival_name} logo`}
               loading="lazy"
+              decoding="async"
               className="dept-card__logo-img"
             />
           </div>

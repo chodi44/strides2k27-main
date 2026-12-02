@@ -34,7 +34,8 @@ const StridesLogoModel: React.FC<{
   const gltf = useGLTF(MODEL_PATH, false, false, extendMeshopt);
   const groupRef = useRef<THREE.Group>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
-  const { size, camera } = useThree();
+  const hasNotifiedReadyRef = useRef(false);
+  const { size, camera, invalidate } = useThree();
 
   const { centeredScene, bounds } = useMemo(() => {
     const clone = gltf.scene.clone(true);
@@ -56,7 +57,17 @@ const StridesLogoModel: React.FC<{
       }
     });
 
-    // Compute exact bounding box and center the geometry at (0, 0, 0)
+    // Compute exact bounding box, boost Z extrusion if relief is thin, and center at (0, 0, 0)
+    const rawBox = new THREE.Box3().setFromObject(clone);
+    const rawSize = new THREE.Vector3();
+    rawBox.getSize(rawSize);
+    const zBoost =
+      rawSize.x > 0 && rawSize.z > 0
+        ? THREE.MathUtils.clamp((0.14 * rawSize.x) / rawSize.z, 1.0, 2.4)
+        : 1.0;
+    clone.scale.set(1, 1, zBoost);
+    clone.updateMatrixWorld(true);
+
     const box = new THREE.Box3().setFromObject(clone);
     const center = new THREE.Vector3();
     const boxSize = new THREE.Vector3();
@@ -85,7 +96,7 @@ const StridesLogoModel: React.FC<{
   }, [camera, size.width, size.height, bounds.x, bounds.y, isMobile]);
 
   useEffect(() => {
-    onReady();
+    invalidate();
     return () => {
       centeredScene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
@@ -95,7 +106,7 @@ const StridesLogoModel: React.FC<{
         }
       });
     };
-  }, [onReady, centeredScene]);
+  }, [centeredScene, invalidate]);
 
   useEffect(() => {
     if (isMobile) return;
@@ -108,6 +119,11 @@ const StridesLogoModel: React.FC<{
   }, [isMobile]);
 
   useFrame((state, delta) => {
+    if (!hasNotifiedReadyRef.current) {
+      hasNotifiedReadyRef.current = true;
+      onReady();
+    }
+
     const group = groupRef.current;
     if (!group) return;
 
@@ -115,13 +131,17 @@ const StridesLogoModel: React.FC<{
     const t = state.clock.elapsedTime;
 
     const baseLift = isMobile ? 0.22 : 0.10;
-    const idleY = baseLift + Math.sin(t * 1.1) * 0.012 * Math.max(0, 1 - p * 5);
-    const px = isMobile ? 0 : pointerRef.current.x * 0.08 * Math.max(0, 1 - p * 4);
-    const py = isMobile ? 0 : -pointerRef.current.y * 0.04 * Math.max(0, 1 - p * 4);
+    const idleY = baseLift + Math.sin(t * 1.1) * 0.01 * Math.max(0, 1 - p * 5);
+    const px = isMobile
+      ? 0
+      : THREE.MathUtils.clamp(pointerRef.current.x * 0.055, -0.055, 0.055) * Math.max(0, 1 - p * 5);
+    const py = isMobile
+      ? 0
+      : THREE.MathUtils.clamp(-pointerRef.current.y * 0.035, -0.035, 0.035) * Math.max(0, 1 - p * 5);
 
-    // Scale logo down and fade out smoothly before it reaches the navbar (p = 0.08 -> 0.22)
-    const heroFade = 1 - THREE.MathUtils.smoothstep(p, 0.08, 0.22);
-    const shrink = 1 - THREE.MathUtils.smoothstep(p, 0.02, 0.22) * 0.28;
+    // Shrink and hide hero logo cleanly before camera crosses z = 0 plane (never edge-on)
+    const heroFade = 1 - THREE.MathUtils.smoothstep(p, 0.06, 0.17);
+    const shrink = 1 - THREE.MathUtils.smoothstep(p, 0.02, 0.17) * 0.34;
     group.visible = heroFade > 0.01;
     group.scale.setScalar(fitScale * shrink);
 
@@ -216,10 +236,10 @@ const RunnerGLBModel: React.FC<{
   );
 };
 
-// Camera path: Opening Hero (full logo) -> Transition -> Runner Follow -> Gate Approach -> Pass Through
+// Camera path: Opening Hero (stays in front of z=0 until logo fades) -> Corridor -> Runner -> Gate -> Portal
 const CAM_POS_WAYPOINTS = [
   new THREE.Vector3(0, 0.0, 3.2),        // 01 Hero: full centered logo
-  new THREE.Vector3(0.45, -0.15, -0.2),  // 02 Transition past logo into corridor
+  new THREE.Vector3(0.18, -0.06, 1.05),  // 02 Transition forward cleanly without oblique edge-on view
   new THREE.Vector3(1.15, -0.42, -2.9),  // 03 Runner side-quarter follow
   new THREE.Vector3(-1.05, -0.38, -6.1), // 04 Runner opposite-side follow
   new THREE.Vector3(0, -0.15, -7.8),     // 05 Gate Approach (outside z=-10.6 gate)
@@ -444,9 +464,9 @@ const ChoreographedWorld: React.FC<{
     currentLook.lerp(desiredLook, damp);
     camera.lookAt(currentLook);
 
-    // Keep engineering corridor & gate hidden during Hero (p < 0.14) so nothing distracts behind lettering
+    // Keep engineering corridor & gate hidden during Hero opening (p < 0.05), always visible afterward
     if (worldGroupRef.current) {
-      worldGroupRef.current.visible = p > 0.14;
+      worldGroupRef.current.visible = p >= 0.05;
     }
   });
 
@@ -552,6 +572,19 @@ class CanvasErrorBoundary extends React.Component<
   }
 }
 
+const SceneWakeup: React.FC<{ isVisible: boolean; isTabHidden: boolean }> = ({
+  isVisible,
+  isTabHidden,
+}) => {
+  const { invalidate, size } = useThree();
+  useEffect(() => {
+    if (isVisible && !isTabHidden) {
+      invalidate();
+    }
+  }, [isVisible, isTabHidden, size.width, size.height, invalidate]);
+  return null;
+};
+
 const StridesScene3D: React.FC<StridesScene3DProps> = ({
   scrollProgressRef,
   isVisible,
@@ -561,6 +594,13 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   onModelError,
 }) => {
   const frameloop = isVisible && !isTabHidden ? 'always' : 'demand';
+  const cleanupContextRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupContextRef.current?.();
+    };
+  }, []);
 
   return (
     <CanvasErrorBoundary onError={onModelError}>
@@ -569,20 +609,25 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
         camera={{ position: [0, 0, 3.2], fov: isMobile ? 44 : 36, near: 0.1, far: 45 }}
         frameloop={frameloop}
         gl={{ antialias: true, powerPreference: 'default', alpha: true }}
-        onCreated={({ gl }) => {
+        onCreated={({ gl, invalidate }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.08;
-          gl.domElement.addEventListener(
-            'webglcontextlost',
-            (e) => {
-              e.preventDefault();
-              onModelError();
-            },
-            false
-          );
+          const canvasEl = gl.domElement;
+          const onLost = (e: Event) => {
+            e.preventDefault();
+            onModelError();
+          };
+          const onRestored = () => invalidate();
+          canvasEl.addEventListener('webglcontextlost', onLost, false);
+          canvasEl.addEventListener('webglcontextrestored', onRestored, false);
+          cleanupContextRef.current = () => {
+            canvasEl.removeEventListener('webglcontextlost', onLost);
+            canvasEl.removeEventListener('webglcontextrestored', onRestored);
+          };
         }}
         style={{ width: '100%', height: '100%', display: 'block' }}
       >
+        <SceneWakeup isVisible={isVisible} isTabHidden={isTabHidden} />
         <ChoreographedWorld scrollProgressRef={scrollProgressRef} />
         <Suspense fallback={null}>
           <StridesLogoModel

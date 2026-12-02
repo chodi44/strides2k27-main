@@ -1,22 +1,29 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { FestivalProvider } from './context/FestivalContext';
 import { HomePage } from './pages/HomePage';
-import { AdminPage } from './pages/AdminPage';
-import { RunnerPreviewPage } from './pages/RunnerPreviewPage';
-import { LeadershipPage } from './pages/LeadershipPage';
+
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const LeadershipPage = lazy(() =>
+  import('./pages/LeadershipPage').then((m) => ({ default: m.LeadershipPage }))
+);
+const RunnerPreviewPage = lazy(() =>
+  import('./pages/RunnerPreviewPage').then((m) => ({ default: m.RunnerPreviewPage }))
+);
 
 export const App: React.FC = () => {
   return (
     <FestivalProvider>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/leadership" element={<LeadershipPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/runner-preview" element={<RunnerPreviewPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<div style={{ minHeight: '100vh', background: '#191b20' }} />}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/leadership" element={<LeadershipPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/runner-preview" element={<RunnerPreviewPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </FestivalProvider>
   );

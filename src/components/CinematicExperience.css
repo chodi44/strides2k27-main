@@ -129,13 +129,31 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.1), #191b20 65%);
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 0.25s ease;
+  will-change: opacity;
+}
+
+.exp-fallback-layer.is-hidden {
+  opacity: 0;
 }
 
 .exp-fallback-img {
-  max-width: min(480px, 76vw);
-  max-height: 34vh;
+  width: min(56vw, 790px);
+  max-height: 38svh;
+  height: auto;
+  aspect-ratio: 812 / 300;
   object-fit: contain;
+  transform: translateY(-4.8svh);
+}
+
+@media (max-width: 860px) {
+  .exp-fallback-img {
+    width: 84vw;
+    max-height: 36svh;
+    transform: translateY(-8.5svh);
+  }
 }
 
 .exp-hero-title-fallback {
