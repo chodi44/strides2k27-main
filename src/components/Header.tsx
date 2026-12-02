@@ -69,7 +69,7 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="site-header-float" role="banner">
+    <header className="site-header-float">
       <div className="nav-capsule">
         <Link
           to="/"

@@ -89,9 +89,15 @@ export const LeadershipSection: React.FC<LeadershipSectionProps> = ({ standalone
               </div>
             )}
             <p className="section-eyebrow">Pragati Institutional Leadership</p>
-            <h2 id="leadership-heading" className="section-title">
-              Institutional Leadership
-            </h2>
+            {standalone ? (
+              <h1 id="leadership-heading" className="section-title">
+                Institutional Leadership
+              </h1>
+            ) : (
+              <h2 id="leadership-heading" className="section-title">
+                Institutional Leadership
+              </h2>
+            )}
             <p className="section-lead" style={{ marginBottom: 0 }}>
               Academic and management leadership supporting Pragati’s student community and technical initiatives.
             </p>

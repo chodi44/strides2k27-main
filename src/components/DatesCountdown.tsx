@@ -227,11 +227,13 @@ export const DatesCountdown: React.FC = () => {
                 }
                 target="_blank"
                 rel="noopener noreferrer"
+                title="Opens in a new window"
                 className="btn-ghost"
                 style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', display: 'inline-flex' }}
               >
                 <MapPin size={14} aria-hidden="true" />
                 <span>Open in Maps</span>
+                <span className="sr-only"> (opens in a new window)</span>
                 <ExternalLink size={13} aria-hidden="true" />
               </a>
             </div>

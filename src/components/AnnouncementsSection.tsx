@@ -101,10 +101,12 @@ export const AnnouncementsSection: React.FC = () => {
                     href={item.link_url!}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title="Opens in a new window"
                     className="btn-ghost"
                     style={{ padding: '0.45rem 0.95rem', fontSize: '0.8rem', display: 'inline-flex' }}
                   >
                     <span>{item.link_label?.trim() || 'View details'}</span>
+                    <span className="sr-only"> (opens in a new window)</span>
                     <ExternalLink size={13} aria-hidden="true" />
                   </a>
                 </div>

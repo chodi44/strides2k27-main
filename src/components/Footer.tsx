@@ -7,7 +7,6 @@ export const Footer: React.FC = () => {
 
   return (
     <footer
-      role="contentinfo"
       style={{
         background: '#14161b',
         borderTop: '1px solid rgba(255, 255, 255, 0.1)',

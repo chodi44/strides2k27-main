@@ -80,13 +80,15 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
               href={department.website_url!}
               target="_blank"
               rel="noopener noreferrer"
+              title="Opens in a new window"
               className="btn-gold dept-card__cta"
             >
               <span>Visit festival</span>
+              <span className="sr-only"> (opens in a new window)</span>
               <ExternalLink size={15} aria-hidden="true" />
             </a>
           ) : (
-            <span className="dept-card__coming-soon" aria-label="Website coming soon">
+            <span className="dept-card__coming-soon">
               <Clock3 size={14} aria-hidden="true" />
               <span>Website coming soon</span>
             </span>
