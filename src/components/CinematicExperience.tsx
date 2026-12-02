@@ -404,8 +404,8 @@ export const CinematicExperience: React.FC = () => {
             <img
               src="/assets/strides-hero-fallback.webp"
               alt=""
-              width={812}
-              height={300}
+              width={1100}
+              height={412}
               decoding="sync"
               fetchPriority="high"
               className="exp-fallback-img"

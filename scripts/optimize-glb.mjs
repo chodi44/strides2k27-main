@@ -16,41 +16,29 @@ async function run() {
       'meshopt.encoder': MeshoptEncoder,
     });
 
-  const inputPath = path.resolve('stdides 2.glb');
+  const inputPath = path.resolve('Meshy_AI_Strides_2k27_20261202_texture.glb');
   const outDir = path.resolve('public/models');
   fs.mkdirSync(outDir, { recursive: true });
-  const outputPath = path.join(outDir, 'stdides-2-optimized.glb');
+  const outputPath = path.join(outDir, 'meshy-strides-optimized.glb');
 
   console.log('Reading original GLB...');
   const doc = await io.read(inputPath);
 
-  console.log('Running dedup, weld, simplify, WebP textureCompress (1024px), and meshopt...');
+  console.log('Running dedup, weld, simplify (~55k tris), WebP textureCompress (1024px), and meshopt...');
   await doc.transform(
     dedup(),
     weld({ tolerance: 0.002 }),
     simplify({
       simplifier: MeshoptSimplifier,
-      ratio: 0.035,
-      error: 0.5,
+      ratio: 0.065,
+      error: 1.0,
       lockBorder: false,
     }),
     textureCompress({
       encoder: sharp,
       targetFormat: 'webp',
       resize: [1024, 1024],
-      quality: 80,
-    }),
-    meshopt({ encoder: MeshoptEncoder, level: 'high' })
-  );
-
-  // Second pass welds quantized vertices and brings mesh down to ~48k triangles (~0.52 MB)
-  await doc.transform(
-    weld(),
-    simplify({
-      simplifier: MeshoptSimplifier,
-      ratio: 0.06,
-      error: 10,
-      lockBorder: false,
+      quality: 85,
     }),
     meshopt({ encoder: MeshoptEncoder, level: 'high' })
   );

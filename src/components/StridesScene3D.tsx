@@ -13,7 +13,7 @@ interface StridesScene3DProps {
   onModelError: () => void;
 }
 
-const MODEL_PATH = '/models/stdides-2-optimized.glb';
+const MODEL_PATH = '/models/meshy-strides-optimized.glb';
 
 function extendMeshopt(loader: { setMeshoptDecoder?: (decoder: typeof MeshoptDecoder) => void }) {
   if (loader.setMeshoptDecoder) {
@@ -63,7 +63,7 @@ const StridesLogoModel: React.FC<{
     rawBox.getSize(rawSize);
     const zBoost =
       rawSize.x > 0 && rawSize.z > 0
-        ? THREE.MathUtils.clamp((0.14 * rawSize.x) / rawSize.z, 1.0, 2.4)
+        ? THREE.MathUtils.clamp((0.14 * rawSize.x) / rawSize.z, 1.0, 2.8)
         : 1.0;
     clone.scale.set(1, 1, zBoost);
     clone.updateMatrixWorld(true);
