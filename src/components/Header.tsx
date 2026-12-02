@@ -1,45 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Menu, X, ArrowDownRight, Volume2, VolumeX } from 'lucide-react';
+import { Menu, X, ArrowDownRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useFestival } from '../context/FestivalContext';
 
 export const Header: React.FC = () => {
   const { festivalInfo } = useFestival();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [soundOn, setSoundOn] = useState(false);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const location = useLocation();
   const isHome = location.pathname === '/';
-
-  const toggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
-    if (next && typeof window !== 'undefined') {
-      try {
-        const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (!audioCtxRef.current && AudioCtor) {
-          audioCtxRef.current = new AudioCtor();
-        }
-        const ctx = audioCtxRef.current;
-        if (ctx) {
-          if (ctx.state === 'suspended') ctx.resume();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(528, ctx.currentTime);
-          gain.gain.setValueAtTime(0.04, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.46);
-        }
-      } catch {
-        // Ignore Web Audio restrictions
-      }
-    }
-  };
 
   useEffect(() => {
     const updateProgress = () => {
@@ -101,17 +70,6 @@ export const Header: React.FC = () => {
             <span>Departments</span>
             <ArrowDownRight size={15} aria-hidden="true" />
           </a>
-
-          <button
-            type="button"
-            className="dock-menu-btn"
-            aria-label={soundOn ? 'Mute ambient sound' : 'Enable subtle sound'}
-            aria-pressed={soundOn}
-            onClick={toggleSound}
-            title={soundOn ? 'Sound On' : 'Sound Off'}
-          >
-            {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
-          </button>
 
           <button
             type="button"

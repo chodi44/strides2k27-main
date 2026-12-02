@@ -193,8 +193,8 @@
 }
 
 .exp-fallback-img {
-  width: min(56vw, 790px);
-  max-height: 38svh;
+  width: min(48vw, 700px);
+  max-height: 33svh;
   height: auto;
   aspect-ratio: 1100 / 412;
   object-fit: contain;
@@ -203,8 +203,8 @@
 
 @media (max-width: 860px) {
   .exp-fallback-img {
-    width: 84vw;
-    max-height: 36svh;
+    width: 78vw;
+    max-height: 31svh;
     transform: translateY(-9.6svh);
   }
 }
@@ -573,7 +573,7 @@
 
   .exp-hero-countdown {
     position: fixed;
-    top: 49.5%;
+    top: 52.5%;
     left: 50%;
     transform: translate3d(-50%, var(--c-ty, 0px), 0);
     padding: 0.5rem 0.72rem 0.55rem;

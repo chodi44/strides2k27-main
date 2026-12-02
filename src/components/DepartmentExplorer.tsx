@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronLeft, ChevronRight, Grid, Layers, Search, X } from 'lucide-react';
@@ -23,6 +23,7 @@ export const DepartmentExplorer: React.FC = () => {
   const [scrollDistance, setScrollDistance] = useState(0);
 
   const scrollWrapperRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const progressFillRef = useRef<HTMLDivElement | null>(null);
   const mobileRowRef = useRef<HTMLDivElement | null>(null);
@@ -51,6 +52,28 @@ export const DepartmentExplorer: React.FC = () => {
   const useDesktopStickyPanorama =
     !isMobile && !reducedMotion && viewMode === 'panorama' && filtered.length > 1;
 
+  const measureOverflow = useCallback(() => {
+    const viewportEl = viewportRef.current;
+    const trackEl = trackRef.current;
+    if (!viewportEl || !trackEl) return 0;
+
+    const cs = window.getComputedStyle(viewportEl);
+    const padLeft = parseFloat(cs.paddingLeft) || 0;
+    const padRight = parseFloat(cs.paddingRight) || 0;
+    const vw = viewportEl.clientWidth;
+
+    // Measure actual rightmost content edge of the final card relative to track start
+    const lastCard = trackEl.lastElementChild as HTMLElement | null;
+    const trackContentWidth = lastCard
+      ? lastCard.offsetLeft + lastCard.offsetWidth
+      : trackEl.scrollWidth;
+
+    // Leave generous unmasked right margin so final card (and border glow) never clips under fade mask or viewport edge
+    const safeRightMargin = Math.max(padRight, vw * 0.06, 48);
+    const targetRightX = vw - safeRightMargin;
+    return Math.max(0, Math.ceil(padLeft + trackContentWidth - targetRightX));
+  }, []);
+
   // Measure horizontal overflow and drive track X via sticky container (no GSAP pin DOM reparenting -> zero React removeChild errors)
   useEffect(() => {
     if (stRef.current) {
@@ -59,21 +82,17 @@ export const DepartmentExplorer: React.FC = () => {
     }
 
     const wrapperEl = scrollWrapperRef.current;
+    const viewportEl = viewportRef.current;
     const trackEl = trackRef.current;
 
-    if (!useDesktopStickyPanorama || !wrapperEl || !trackEl) {
+    if (!useDesktopStickyPanorama || !wrapperEl || !viewportEl || !trackEl) {
       if (trackEl) gsap.set(trackEl, { clearProps: 'transform' });
       setScrollDistance(0);
       return;
     }
 
-    const measureOverflow = () => {
-      const parentWidth = trackEl.parentElement?.clientWidth || window.innerWidth;
-      return Math.max(0, trackEl.scrollWidth - parentWidth);
-    };
-
-    const dist = measureOverflow();
-    setScrollDistance(dist);
+    const initialDist = measureOverflow();
+    setScrollDistance(initialDist);
 
     const ctx = gsap.context(() => {
       const tween = gsap.to(trackEl, {
@@ -89,7 +108,12 @@ export const DepartmentExplorer: React.FC = () => {
             if (progressFillRef.current) {
               progressFillRef.current.style.width = `${Math.max(8, self.progress * 100).toFixed(1)}%`;
             }
-            const idx = Math.round(self.progress * Math.max(0, filtered.length - 1));
+            const lastIdx = Math.max(0, filtered.length - 1);
+            // Require true end-of-travel settlement before marking final index (keeps Next enabled until last card clears right edge)
+            const idx =
+              self.progress >= 0.992
+                ? lastIdx
+                : Math.min(Math.max(0, lastIdx - 1), Math.round(self.progress * lastIdx));
             if (idx !== activeIdxRef.current) {
               activeIdxRef.current = idx;
               setActiveIndex(idx);
@@ -100,17 +124,95 @@ export const DepartmentExplorer: React.FC = () => {
       stRef.current = tween.scrollTrigger ?? null;
     }, wrapperEl);
 
-    const rafId = requestAnimationFrame(() => ScrollTrigger.refresh());
+    let refreshRaf = 0;
+    const scheduleRecalc = () => {
+      cancelAnimationFrame(refreshRaf);
+      refreshRaf = requestAnimationFrame(() => {
+        const nextDist = measureOverflow();
+        setScrollDistance((prev) => (Math.abs(prev - nextDist) > 1 ? nextDist : prev));
+        ScrollTrigger.refresh();
+      });
+    };
+
+    const ro = new ResizeObserver(scheduleRecalc);
+    ro.observe(viewportEl);
+    ro.observe(trackEl);
+    window.addEventListener('resize', scheduleRecalc, { passive: true });
+    trackEl.addEventListener('load', scheduleRecalc, true);
+    document.fonts?.ready.then(scheduleRecalc).catch(() => {});
+
+    scheduleRecalc();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(refreshRaf);
+      ro.disconnect();
+      window.removeEventListener('resize', scheduleRecalc);
+      trackEl.removeEventListener('load', scheduleRecalc, true);
       ctx.revert();
       stRef.current = null;
     };
-  }, [useDesktopStickyPanorama, filtered.length]);
+  }, [useDesktopStickyPanorama, filtered.length, measureOverflow]);
+
+  useEffect(() => {
+    if (!useDesktopStickyPanorama) return;
+    const id = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(id);
+  }, [useDesktopStickyPanorama, scrollDistance]);
+
+  // Keep mobile snap row counter & Prev/Next buttons synchronized with manual finger swipes & resizes
+  useEffect(() => {
+    const row = mobileRowRef.current;
+    if (!row || (!isMobile && !reducedMotion)) return;
+
+    const syncMobileIndex = () => {
+      const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
+      const lastIdx = Math.max(0, filtered.length - 1);
+      if (maxScroll <= 1) {
+        if (activeIdxRef.current !== 0) {
+          activeIdxRef.current = 0;
+          setActiveIndex(0);
+        }
+        return;
+      }
+      if (maxScroll - row.scrollLeft <= 6) {
+        if (activeIdxRef.current !== lastIdx) {
+          activeIdxRef.current = lastIdx;
+          setActiveIndex(lastIdx);
+        }
+        return;
+      }
+      const cards = Array.from(row.querySelectorAll<HTMLElement>('.dept-card'));
+      const viewCenter = row.scrollLeft + row.clientWidth * 0.5;
+      let nearest = 0;
+      let minDist = Infinity;
+      for (let i = 0; i < cards.length; i++) {
+        const cardCenter = cards[i].offsetLeft + cards[i].offsetWidth * 0.5;
+        const d = Math.abs(cardCenter - viewCenter);
+        if (d < minDist) {
+          minDist = d;
+          nearest = i;
+        }
+      }
+      const clamped = Math.min(Math.max(0, lastIdx - 1), nearest);
+      if (clamped !== activeIdxRef.current) {
+        activeIdxRef.current = clamped;
+        setActiveIndex(clamped);
+      }
+    };
+
+    row.addEventListener('scroll', syncMobileIndex, { passive: true });
+    const ro = new ResizeObserver(syncMobileIndex);
+    ro.observe(row);
+    syncMobileIndex();
+    return () => {
+      row.removeEventListener('scroll', syncMobileIndex);
+      ro.disconnect();
+    };
+  }, [isMobile, reducedMotion, filtered.length]);
 
   const scrollToPanel = (targetIdx: number) => {
     const clamped = Math.max(0, Math.min(filtered.length - 1, targetIdx));
+    activeIdxRef.current = clamped;
     setActiveIndex(clamped);
 
     if (useDesktopStickyPanorama && stRef.current) {
@@ -122,7 +224,16 @@ export const DepartmentExplorer: React.FC = () => {
     }
 
     if (mobileRowRef.current) {
-      const cards = mobileRowRef.current.querySelectorAll('.dept-card');
+      const row = mobileRowRef.current;
+      if (clamped === 0) {
+        row.scrollTo({ left: 0, behavior: 'smooth' });
+        return;
+      }
+      if (clamped === filtered.length - 1) {
+        row.scrollTo({ left: row.scrollWidth - row.clientWidth, behavior: 'smooth' });
+        return;
+      }
+      const cards = row.querySelectorAll('.dept-card');
       const card = cards[clamped] as HTMLElement | undefined;
       card?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
@@ -268,7 +379,7 @@ export const DepartmentExplorer: React.FC = () => {
           }}
         >
           <div className="dept-panorama-sticky">
-            <div className="dept-panorama-viewport">
+            <div ref={viewportRef} className="dept-panorama-viewport">
               <div ref={trackRef} className="dept-panorama-track">
                 {filtered.map((dept, idx) => {
                   const isCentered = idx === activeIndex;
