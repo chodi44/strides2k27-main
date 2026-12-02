@@ -36,6 +36,13 @@ html {
   overflow-x: clip;
 }
 
+/* Prevent native CSS smooth-scroll from fighting Lenis RAF scroll frames */
+html.lenis,
+html.lenis body {
+  height: auto;
+  scroll-behavior: auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

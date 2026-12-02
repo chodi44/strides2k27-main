@@ -50,10 +50,11 @@ function checkWebGLAndDevice(): boolean {
   if (nav.hardwareConcurrency && nav.hardwareConcurrency <= 2) return false;
   try {
     const canvas = document.createElement('canvas');
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (canvas.getContext('webgl') || canvas.getContext('experimental-webgl'))
-    );
+    if (!window.WebGLRenderingContext) return false;
+    const gl =
+      canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true }) ||
+      canvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+    return Boolean(gl);
   } catch {
     return false;
   }
@@ -147,6 +148,20 @@ export const CinematicExperience: React.FC = () => {
     resize();
     window.addEventListener('resize', resize);
 
+    // Pre-render one glowing ember sprite offscreen to avoid expensive per-frame shadowBlur CPU passes
+    const sprite = document.createElement('canvas');
+    sprite.width = 32;
+    sprite.height = 32;
+    const sCtx = sprite.getContext('2d');
+    if (sCtx) {
+      const grad = sCtx.createRadialGradient(16, 16, 1, 16, 16, 15);
+      grad.addColorStop(0, '#fff4cc');
+      grad.addColorStop(0.28, '#f2d06b');
+      grad.addColorStop(1, 'rgba(242, 208, 107, 0)');
+      sCtx.fillStyle = grad;
+      sCtx.fillRect(0, 0, 32, 32);
+    }
+
     let rafId = 0;
     const start = performance.now();
 
@@ -166,17 +181,12 @@ export const CinematicExperience: React.FC = () => {
           const flicker = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * e.speed + e.phase));
           const px = e.x * canvas.width;
           const py = e.y * canvas.height;
+          const size = e.r * 6.5;
 
-          ctx.save();
-          ctx.globalAlpha = flicker * 0.75;
-          ctx.shadowBlur = 10;
-          ctx.shadowColor = '#f2d06b';
-          ctx.fillStyle = '#ffe596';
-          ctx.beginPath();
-          ctx.arc(px, py, e.r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          ctx.globalAlpha = flicker * 0.82;
+          ctx.drawImage(sprite, px - size * 0.5, py - size * 0.5, size, size);
         }
+        ctx.globalAlpha = 1;
       }
       rafId = requestAnimationFrame(draw);
     };
@@ -196,14 +206,15 @@ export const CinematicExperience: React.FC = () => {
     }
 
     const lenis = new Lenis({
-      duration: 1.05,
+      duration: 0.72,
+      wheelMultiplier: 1.15,
       smoothWheel: true,
     });
 
     lenis.on('scroll', ScrollTrigger.update);
     const tickLenis = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tickLenis);
-    gsap.ticker.lagSmoothing(0);
+    gsap.ticker.lagSmoothing(400, 33);
 
     const wrapper = wrapperRef.current;
     const progressObj = { p: 0 };

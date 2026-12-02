@@ -27,21 +27,39 @@ async function run() {
   console.log('Running dedup, weld, simplify, WebP textureCompress (1024px), and meshopt...');
   await doc.transform(
     dedup(),
-    weld({ tolerance: 0.001 }),
+    weld({ tolerance: 0.002 }),
     simplify({
       simplifier: MeshoptSimplifier,
-      ratio: 0.015,
-      error: 0.05,
+      ratio: 0.035,
+      error: 0.5,
       lockBorder: false,
     }),
     textureCompress({
       encoder: sharp,
       targetFormat: 'webp',
       resize: [1024, 1024],
-      quality: 82,
+      quality: 80,
     }),
     meshopt({ encoder: MeshoptEncoder, level: 'high' })
   );
+
+  // Second pass welds quantized vertices and brings mesh down to ~48k triangles (~0.52 MB)
+  await doc.transform(
+    weld(),
+    simplify({
+      simplifier: MeshoptSimplifier,
+      ratio: 0.06,
+      error: 10,
+      lockBorder: false,
+    }),
+    meshopt({ encoder: MeshoptEncoder, level: 'high' })
+  );
+
+  for (const m of doc.getRoot().listMeshes()) {
+    for (const p of m.listPrimitives()) {
+      console.log('Result prim verts:', p.getAttribute('POSITION')?.getCount(), 'tris:', (p.getIndices()?.getCount() || 0) / 3);
+    }
+  }
 
   await io.write(outputPath, doc);
   const outStat = fs.statSync(outputPath);

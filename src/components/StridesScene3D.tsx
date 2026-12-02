@@ -86,7 +86,16 @@ const StridesLogoModel: React.FC<{
 
   useEffect(() => {
     onReady();
-  }, [onReady]);
+    return () => {
+      centeredScene.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh;
+          if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+          else m.material?.dispose();
+        }
+      });
+    };
+  }, [onReady, centeredScene]);
 
   useEffect(() => {
     if (isMobile) return;
@@ -482,7 +491,7 @@ const ChoreographedWorld: React.FC<{
         <MechanicalGate3D scrollProgressRef={scrollProgressRef} />
       </group>
 
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={64} frames={1}>
         <mesh scale={30}>
           <sphereGeometry args={[1, 24, 16]} />
           <meshBasicMaterial side={THREE.BackSide} color="#58544b" />
@@ -556,13 +565,21 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   return (
     <CanvasErrorBoundary onError={onModelError}>
       <Canvas
-        dpr={isMobile ? [1, 1.5] : [1, 1.75]}
+        dpr={[1, 1.5]}
         camera={{ position: [0, 0, 3.2], fov: isMobile ? 44 : 36, near: 0.1, far: 45 }}
         frameloop={frameloop}
-        gl={{ antialias: true, powerPreference: 'high-performance', alpha: true }}
+        gl={{ antialias: true, powerPreference: 'default', alpha: true }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.08;
+          gl.domElement.addEventListener(
+            'webglcontextlost',
+            (e) => {
+              e.preventDefault();
+              onModelError();
+            },
+            false
+          );
         }}
         style={{ width: '100%', height: '100%', display: 'block' }}
       >
