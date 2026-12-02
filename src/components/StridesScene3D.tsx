@@ -35,10 +35,12 @@ const StridesLogoModel: React.FC<{
   const groupRef = useRef<THREE.Group>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
   const hasNotifiedReadyRef = useRef(false);
+  const materialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const { size, camera, invalidate } = useThree();
 
   const { centeredScene, bounds } = useMemo(() => {
     const clone = gltf.scene.clone(true);
+    const mats: THREE.MeshStandardMaterial[] = [];
     clone.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
@@ -46,16 +48,19 @@ const StridesLogoModel: React.FC<{
         mesh.receiveShadow = false;
         if (mesh.material) {
           const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-          mat.metalness = 0.8;
-          mat.roughness = 0.28;
-          mat.envMapIntensity = 1.5;
+          // Preserve Meshy's rich orange-gold & royal-blue baseColor saturation while keeping subtle bevel speculars
+          mat.metalness = 0.34;
+          mat.roughness = 0.42;
+          mat.envMapIntensity = 0.85;
           mat.emissive = new THREE.Color('#000000');
           mat.emissiveIntensity = 0;
           mat.needsUpdate = true;
           mesh.material = mat;
+          mats.push(mat);
         }
       }
     });
+    materialsRef.current = mats;
 
     // Compute exact bounding box, boost Z extrusion if relief is thin, and center at (0, 0, 0)
     const rawBox = new THREE.Box3().setFromObject(clone);
@@ -130,7 +135,9 @@ const StridesLogoModel: React.FC<{
     const p = scrollProgressRef.current;
     const t = state.clock.elapsedTime;
 
-    const baseLift = isMobile ? 0.22 : 0.10;
+    const fadeT = THREE.MathUtils.smoothstep(p, 0.05, 0.18);
+    const heroFade = 1 - fadeT;
+    const baseLift = (isMobile ? 0.22 : 0.10) + fadeT * 0.16;
     const idleY = baseLift + Math.sin(t * 1.1) * 0.01 * Math.max(0, 1 - p * 5);
     const px = isMobile
       ? 0
@@ -139,11 +146,19 @@ const StridesLogoModel: React.FC<{
       ? 0
       : THREE.MathUtils.clamp(-pointerRef.current.y * 0.035, -0.035, 0.035) * Math.max(0, 1 - p * 5);
 
-    // Shrink and hide hero logo cleanly before camera crosses z = 0 plane (never edge-on)
-    const heroFade = 1 - THREE.MathUtils.smoothstep(p, 0.06, 0.17);
-    const shrink = 1 - THREE.MathUtils.smoothstep(p, 0.02, 0.17) * 0.34;
+    const shrink = 1 - THREE.MathUtils.smoothstep(p, 0.02, 0.18) * 0.28;
     group.visible = heroFade > 0.01;
     group.scale.setScalar(fitScale * shrink);
+
+    for (const mat of materialsRef.current) {
+      const needAlpha = heroFade < 0.99;
+      if (mat.transparent !== needAlpha) {
+        mat.transparent = needAlpha;
+        mat.depthWrite = !needAlpha;
+        mat.needsUpdate = true;
+      }
+      mat.opacity = heroFade;
+    }
 
     const damp = 1 - Math.exp(-6 * delta);
     group.rotation.y += (px - group.rotation.y) * damp;
@@ -236,10 +251,10 @@ const RunnerGLBModel: React.FC<{
   );
 };
 
-// Camera path: Opening Hero (stays in front of z=0 until logo fades) -> Corridor -> Runner -> Gate -> Portal
+// Camera path: Opening Hero -> Corridor Glide -> Runner Follow -> Gate Approach -> Portal Pass-Through
 const CAM_POS_WAYPOINTS = [
   new THREE.Vector3(0, 0.0, 3.2),        // 01 Hero: full centered logo
-  new THREE.Vector3(0.18, -0.06, 1.05),  // 02 Transition forward cleanly without oblique edge-on view
+  new THREE.Vector3(0.32, -0.12, 0.65),  // 02 Transition forward into corridor as hero fades
   new THREE.Vector3(1.15, -0.42, -2.9),  // 03 Runner side-quarter follow
   new THREE.Vector3(-1.05, -0.38, -6.1), // 04 Runner opposite-side follow
   new THREE.Vector3(0, -0.15, -7.8),     // 05 Gate Approach (outside z=-10.6 gate)
@@ -474,10 +489,10 @@ const ChoreographedWorld: React.FC<{
     <>
       <fog attach="fog" args={['#191b20', 8, 20]} />
 
-      <hemisphereLight args={['#fff8e8', '#383d4a', 1.35]} />
-      <directionalLight position={[0, 1.2, 5.5]} intensity={2.1} color="#fff7e2" />
-      <directionalLight position={[3.5, 2.5, 3.0]} intensity={1.3} color="#f5d376" />
-      <directionalLight position={[-3.5, 1.2, 2.5]} intensity={1.1} color="#a6bdd9" />
+      <hemisphereLight args={['#ffe8b8', '#2a2e38', 0.95]} />
+      <directionalLight position={[0, 1.0, 5.5]} intensity={1.35} color="#ffd58a" />
+      <directionalLight position={[3.5, 2.5, 3.0]} intensity={1.15} color="#ffa738" />
+      <directionalLight position={[-3.5, 1.2, 2.5]} intensity={0.85} color="#9db4d4" />
 
       {/* Engineering Corridor + Articulated Runner + Mechanical Gate (hidden in Hero) */}
       <group ref={worldGroupRef} visible={false}>
@@ -514,35 +529,35 @@ const ChoreographedWorld: React.FC<{
       <Environment resolution={64} frames={1}>
         <mesh scale={30}>
           <sphereGeometry args={[1, 24, 16]} />
-          <meshBasicMaterial side={THREE.BackSide} color="#58544b" />
+          <meshBasicMaterial side={THREE.BackSide} color="#463e32" />
         </mesh>
         <Lightformer
           form="rect"
-          intensity={2.4}
-          color="#fff9eb"
+          intensity={1.35}
+          color="#ffd998"
           position={[0, 1.5, 6]}
           scale={[14, 9, 1]}
         />
         <Lightformer
           form="rect"
-          intensity={1.9}
-          color="#ffe6a3"
+          intensity={1.35}
+          color="#ffb347"
           position={[0, 5, 1]}
           scale={[12, 6, 1]}
           rotation={[Math.PI / 2.4, 0, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={1.5}
-          color="#f2cf6c"
+          intensity={1.15}
+          color="#ff9e2c"
           position={[-5, 1, 2]}
           scale={[7, 7, 1]}
           rotation={[0, Math.PI / 2.5, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={1.5}
-          color="#d8e2f0"
+          intensity={1.05}
+          color="#c4d3e8"
           position={[5, 1, 2]}
           scale={[7, 7, 1]}
           rotation={[0, -Math.PI / 2.5, 0]}
@@ -611,7 +626,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
         gl={{ antialias: true, powerPreference: 'default', alpha: true }}
         onCreated={({ gl, invalidate }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.08;
+          gl.toneMappingExposure = 0.96;
           const canvasEl = gl.domElement;
           const onLost = (e: Event) => {
             e.preventDefault();
