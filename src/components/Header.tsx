@@ -7,7 +7,7 @@ export const Header: React.FC = () => {
   const { festivalInfo } = useFestival();
   const [menuOpen, setMenuOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
-  const [scrollPct, setScrollPct] = useState(0);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const location = useLocation();
   const isHome = location.pathname === '/';
@@ -46,7 +46,9 @@ export const Header: React.FC = () => {
       const doc = document.documentElement;
       const max = doc.scrollHeight - window.innerHeight;
       const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
-      setScrollPct(pct);
+      if (progressBarRef.current) {
+        progressBarRef.current.style.width = `${pct.toFixed(1)}%`;
+      }
     };
     updateProgress();
     window.addEventListener('scroll', updateProgress, { passive: true });
@@ -125,7 +127,7 @@ export const Header: React.FC = () => {
 
         {/* Thin scroll-progress line along the lower edge of the dock */}
         <div className="nav-dock-progress" aria-hidden="true">
-          <div className="nav-dock-progress__bar" style={{ width: `${scrollPct.toFixed(1)}%` }} />
+          <div ref={progressBarRef} className="nav-dock-progress__bar" style={{ width: '0%' }} />
         </div>
       </div>
 

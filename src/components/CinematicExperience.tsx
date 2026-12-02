@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronDown, Compass } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
+import { useCountdown, pad2 } from '../hooks/useCountdown';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import './CinematicExperience.css';
 
@@ -62,6 +63,7 @@ function checkWebGLAndDevice(): boolean {
 
 export const CinematicExperience: React.FC = () => {
   const { festivalInfo, publishedDepartments } = useFestival();
+  const countdown = useCountdown(festivalInfo.inauguration_at);
   const reducedMotion = useReducedMotion();
 
   const [webglOk, setWebglOk] = useState<boolean>(() => checkWebGLAndDevice());
@@ -79,6 +81,7 @@ export const CinematicExperience: React.FC = () => {
   const heroEyebrowRef = useRef<HTMLParagraphElement | null>(null);
   const heroTaglineRef = useRef<HTMLParagraphElement | null>(null);
   const heroMetaRef = useRef<HTMLDivElement | null>(null);
+  const heroCountdownRef = useRef<HTMLDivElement | null>(null);
   const scrollDownRef = useRef<HTMLButtonElement | null>(null);
 
   const capCircuitsRef = useRef<HTMLDivElement | null>(null);
@@ -132,6 +135,12 @@ export const CinematicExperience: React.FC = () => {
     if (heroMetaRef.current) {
       heroMetaRef.current.style.opacity = String(1 - mExit);
       heroMetaRef.current.style.transform = `translate3d(${-mExit * 60}px, 0, 0)`;
+    }
+    if (heroCountdownRef.current) {
+      const cExit = smoothstep(0.02, 0.085, p);
+      heroCountdownRef.current.style.opacity = String(1 - cExit);
+      heroCountdownRef.current.style.setProperty('--c-ty', `${(cExit * 22).toFixed(1)}px`);
+      heroCountdownRef.current.style.pointerEvents = cExit > 0.4 ? 'none' : 'auto';
     }
     if (scrollDownRef.current) {
       scrollDownRef.current.style.opacity = String(1 - sExit);
@@ -305,15 +314,16 @@ export const CinematicExperience: React.FC = () => {
     }
 
     const lenis = new Lenis({
-      duration: 0.72,
-      wheelMultiplier: 1.15,
+      lerp: 0.11,
+      wheelMultiplier: 0.95,
       smoothWheel: true,
+      autoRaf: false,
     });
 
     lenis.on('scroll', ScrollTrigger.update);
     const tickLenis = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tickLenis);
-    gsap.ticker.lagSmoothing(400, 33);
+    gsap.ticker.lagSmoothing(0);
 
     const wrapper = wrapperRef.current;
 
@@ -330,7 +340,7 @@ export const CinematicExperience: React.FC = () => {
           trigger: wrapper,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 0.65,
+          scrub: true,
           invalidateOnRefresh: true,
           onUpdate: (self) => applyScrollVisuals(self.progress),
           onRefresh: syncFromScrollY,
@@ -427,7 +437,7 @@ export const CinematicExperience: React.FC = () => {
           </div>
         </div>
 
-        {/* Dedicated Hero Copy Band */}
+        {/* Dedicated Hero Copy Band + Countdown Dock */}
         <div className="container exp-hero-overlay">
           <div className="exp-hero-content">
             <p ref={heroEyebrowRef} className="exp-presents">
@@ -445,6 +455,41 @@ export const CinematicExperience: React.FC = () => {
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Hero Countdown to Inauguration (bottom-right on desktop, below STRIDES 2K27 on mobile) */}
+          <div
+            ref={heroCountdownRef}
+            className="exp-hero-countdown"
+            aria-live="polite"
+            aria-label="Countdown to Inauguration (IST)"
+          >
+            {countdown.expired ? (
+              <div className="exp-hero-countdown__expired">
+                <span className="exp-hero-countdown__dot" aria-hidden="true" />
+                <span>{festivalInfo.festival_name} Inauguration Live</span>
+              </div>
+            ) : (
+              <>
+                <p className="exp-hero-countdown__eyebrow">
+                  <span className="exp-hero-countdown__dot" aria-hidden="true" />
+                  <span>Countdown to Inauguration (IST)</span>
+                </p>
+                <div className="exp-hero-countdown__grid">
+                  {[
+                    { label: 'Days', value: String(countdown.days) },
+                    { label: 'Hrs', value: pad2(countdown.hours) },
+                    { label: 'Min', value: pad2(countdown.minutes) },
+                    { label: 'Sec', value: pad2(countdown.seconds) },
+                  ].map((unit) => (
+                    <div key={unit.label} className="exp-hero-countdown__tile">
+                      <span className="exp-hero-countdown__digit">{unit.value}</span>
+                      <span className="exp-hero-countdown__unit">{unit.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
 

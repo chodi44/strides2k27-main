@@ -19,11 +19,12 @@ export const DepartmentExplorer: React.FC = () => {
     typeof window !== 'undefined' ? window.innerWidth <= 860 : false
   );
   const [activeIndex, setActiveIndex] = useState(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const activeIdxRef = useRef(0);
   const [scrollDistance, setScrollDistance] = useState(0);
 
   const scrollWrapperRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const progressFillRef = useRef<HTMLDivElement | null>(null);
   const mobileRowRef = useRef<HTMLDivElement | null>(null);
   const stRef = useRef<ScrollTrigger | null>(null);
 
@@ -63,7 +64,6 @@ export const DepartmentExplorer: React.FC = () => {
     if (!useDesktopStickyPanorama || !wrapperEl || !trackEl) {
       if (trackEl) gsap.set(trackEl, { clearProps: 'transform' });
       setScrollDistance(0);
-      setScrollProgress(0);
       return;
     }
 
@@ -83,12 +83,17 @@ export const DepartmentExplorer: React.FC = () => {
           trigger: wrapperEl,
           start: 'top top+=76',
           end: 'bottom bottom',
-          scrub: 0.5,
+          scrub: true,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
-            setScrollProgress(self.progress);
+            if (progressFillRef.current) {
+              progressFillRef.current.style.width = `${Math.max(8, self.progress * 100).toFixed(1)}%`;
+            }
             const idx = Math.round(self.progress * Math.max(0, filtered.length - 1));
-            setActiveIndex(idx);
+            if (idx !== activeIdxRef.current) {
+              activeIdxRef.current = idx;
+              setActiveIndex(idx);
+            }
           },
         },
       });
@@ -266,16 +271,16 @@ export const DepartmentExplorer: React.FC = () => {
             <div className="dept-panorama-viewport">
               <div ref={trackRef} className="dept-panorama-track">
                 {filtered.map((dept, idx) => {
-                  const cardRatio = filtered.length > 1 ? idx / (filtered.length - 1) : 0;
-                  const dist = cardRatio - scrollProgress;
-                  const tilt = Math.max(-6, Math.min(6, dist * 14));
-                  const scale = Math.max(0.93, 1 - Math.abs(dist) * 0.12);
+                  const isCentered = idx === activeIndex;
+                  const dist = idx - activeIndex;
+                  const tilt = Math.max(-4, Math.min(4, dist * 1.5));
+                  const scale = isCentered ? 1 : 0.96;
                   return (
                     <DepartmentCard
                       key={dept.id}
                       department={dept}
                       index={idx}
-                      isCentered={idx === activeIndex}
+                      isCentered={isCentered}
                       tiltDeg={tilt}
                       scale={scale}
                       variant="panorama"
@@ -288,6 +293,7 @@ export const DepartmentExplorer: React.FC = () => {
             <div className="container dept-panorama-controls-wrap">
               <div className="dept-progress-track" aria-hidden="true">
                 <div
+                  ref={progressFillRef}
                   className="dept-progress-fill"
                   style={{ width: `${Math.max(8, Math.round(((activeIndex + 1) / filtered.length) * 100))}%` }}
                 />

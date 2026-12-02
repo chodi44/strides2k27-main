@@ -1,43 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Calendar, CalendarPlus, Clock, ExternalLink, MapPin, Navigation } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
+import { useCountdown, pad2 } from '../hooks/useCountdown';
 import { isValidHttpUrl } from '../lib/validators';
 import './DatesCountdown.css';
 
-interface CountdownParts {
-  expired: boolean;
-  days: number;
-  hours: number;
-  minutes: number;
-  seconds: number;
-}
-
-function computeCountdown(targetIso: string): CountdownParts {
-  const targetMs = new Date(targetIso).getTime();
-  if (Number.isNaN(targetMs)) {
-    return { expired: true, days: 0, hours: 0, minutes: 0, seconds: 0 };
-  }
-  const diffMs = targetMs - Date.now();
-  if (diffMs <= 0) {
-    return { expired: true, days: 0, hours: 0, minutes: 0, seconds: 0 };
-  }
-  const totalSeconds = Math.floor(diffMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return { expired: false, days, hours, minutes, seconds };
-}
-
-function pad2(n: number): string {
-  return String(Math.max(0, n)).padStart(2, '0');
-}
-
 export const DatesCountdown: React.FC = () => {
   const { festivalInfo } = useFestival();
-  const [countdown, setCountdown] = useState<CountdownParts>(() =>
-    computeCountdown(festivalInfo.inauguration_at)
-  );
+  const countdown = useCountdown(festivalInfo.inauguration_at);
 
   const handleDownloadIcs = () => {
     const ics = [
@@ -64,14 +34,6 @@ export const DatesCountdown: React.FC = () => {
     a.click();
     URL.revokeObjectURL(url);
   };
-
-  useEffect(() => {
-    setCountdown(computeCountdown(festivalInfo.inauguration_at));
-    const id = window.setInterval(() => {
-      setCountdown(computeCountdown(festivalInfo.inauguration_at));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [festivalInfo.inauguration_at]);
 
   return (
     <section

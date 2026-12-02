@@ -136,10 +136,10 @@ const StridesLogoModel: React.FC<{
     const p = scrollProgressRef.current;
     const t = state.clock.elapsedTime;
 
-    // Shrink inward and fade out cleanly in place BEFORE camera moves down into the corridor (p = 0.025 -> 0.11)
-    const fadeT = THREE.MathUtils.smoothstep(p, 0.025, 0.11);
+    // Zoom forward smoothly into & past STRIDES 2K27 while dissolving cleanly into the cyber-corridor (p = 0.015 -> 0.105)
+    const fadeT = THREE.MathUtils.smoothstep(p, 0.015, 0.105);
     const heroFade = 1 - fadeT;
-    const baseLift = (isMobile ? 0.22 : 0.10) - fadeT * 0.04;
+    const baseLift = (isMobile ? 0.25 : 0.14) - fadeT * 0.07;
     const idleY = baseLift + Math.sin(t * 1.1) * 0.01 * Math.max(0, 1 - p * 8);
     const px = isMobile
       ? 0
@@ -148,9 +148,9 @@ const StridesLogoModel: React.FC<{
       ? 0
       : THREE.MathUtils.clamp(-pointerRef.current.y * 0.035, -0.035, 0.035) * Math.max(0, 1 - p * 8);
 
-    const shrink = 1 - fadeT * 0.4;
+    const zoomScale = 1 + fadeT * 0.45;
     group.visible = heroFade > 0.01;
-    group.scale.setScalar(fitScale * shrink);
+    group.scale.setScalar(fitScale * zoomScale);
 
     for (const mat of materialsRef.current) {
       const needAlpha = heroFade < 0.99;
@@ -216,12 +216,12 @@ const RunnerGLBModel: React.FC<{
     const root = rootRef.current;
     if (!root) return;
 
-    const active = p >= 0.14 && p <= 0.84;
+    const active = p >= 0.085 && p <= 0.85;
     root.visible = active;
     if (!active) return;
 
-    const journeyT = THREE.MathUtils.clamp((p - 0.16) / 0.62, 0, 1);
-    const travelZ = -2.2 - journeyT * 6.4;
+    const journeyT = THREE.MathUtils.clamp((p - 0.095) / 0.685, 0, 1);
+    const travelZ = -1.75 - journeyT * 6.85;
     root.position.set(0, -1.34, travelZ);
 
     const firstClip = Object.keys(actions)[0];
@@ -253,11 +253,11 @@ const RunnerGLBModel: React.FC<{
   );
 };
 
-// Camera path: Hero Hold -> Corridor Glide -> Runner Follow -> Gate Approach -> Portal Pass-Through
+// Camera path: Forward Hero Zoom -> Corridor Glide -> Runner Follow -> Gate Approach -> Portal Pass-Through
 const CAM_POS_WAYPOINTS = [
   new THREE.Vector3(0, 0.0, 3.2),        // 01 (p=0.00): Hero centered
-  new THREE.Vector3(0, 0.0, 2.55),       // 02 (p=0.12): Gentle frontal pull-in while logo shrinks & fades out
-  new THREE.Vector3(0.42, -0.18, -0.4),  // 03 (p=0.24): Glide into corridor after logo is invisible
+  new THREE.Vector3(0, 0.02, 1.45),      // 02 (p=0.12): Energetic forward zoom through dissolving logo
+  new THREE.Vector3(0.42, -0.18, -0.4),  // 03 (p=0.24): Glide into corridor behind runner
   new THREE.Vector3(1.15, -0.42, -2.9),  // 04 (p=0.50): Runner right-quarter follow
   new THREE.Vector3(-1.05, -0.38, -6.1), // 05 (p=0.72): Runner left-quarter follow
   new THREE.Vector3(0, -0.15, -7.8),     // 06 (p=0.85): Gate approach (outside z=-10.6 gate)
@@ -266,7 +266,7 @@ const CAM_POS_WAYPOINTS = [
 
 const CAM_LOOK_WAYPOINTS = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, 0.0, 0),
+  new THREE.Vector3(0, 0.04, -2.4),
   new THREE.Vector3(0, -0.5, -3.2),
   new THREE.Vector3(0, -0.68, -4.6),
   new THREE.Vector3(0, -0.62, -7.6),
@@ -522,13 +522,14 @@ const MechanicalGate3D: React.FC<{
 
 const ChoreographedWorld: React.FC<{
   scrollProgressRef: React.MutableRefObject<number>;
-}> = ({ scrollProgressRef }) => {
+  isMobile: boolean;
+}> = ({ scrollProgressRef, isMobile }) => {
   const worldGroupRef = useRef<THREE.Group>(null);
   const fogRef = useRef<THREE.Fog>(null);
   const { camera } = useThree();
   const desiredPos = useMemo(() => new THREE.Vector3(), []);
   const desiredLook = useMemo(() => new THREE.Vector3(), []);
-  const currentLook = useMemo(() => new THREE.Vector3(0, 0, 0), []);
+  const baseFov = isMobile ? 44 : 36;
 
   const trackTexture = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -588,25 +589,35 @@ const ChoreographedWorld: React.FC<{
     };
   }, [trackTexture, spatialPoints]);
 
-  useFrame((_, delta) => {
+  useFrame(() => {
     const p = scrollProgressRef.current;
     const camT = mapScrollToCamT(p);
     samplePiecewise(CAM_POS_WAYPOINTS, camT, desiredPos);
     samplePiecewise(CAM_LOOK_WAYPOINTS, camT, desiredLook);
 
-    const damp = 1 - Math.exp(-7 * delta);
-    camera.position.lerp(desiredPos, damp);
-    currentLook.lerp(desiredLook, damp);
-    camera.lookAt(currentLook);
+    // Smooth camera follows Lenis scroll 1:1 with zero phase jitter relative to runner; subtle bank applied via up vector before lookAt
+    camera.position.copy(desiredPos);
+    camera.up.set(desiredPos.x * 0.022, 1, 0).normalize();
+    camera.lookAt(desiredLook);
 
-    // Reveal corridor & gate smoothly ONLY after hero logo finishes fading out (p >= 0.115)
+    // Subtle dynamic FOV surge for cinematic speed without per-frame fighting
+    const rushEnvelope =
+      THREE.MathUtils.smoothstep(p, 0.1, 0.35) * (1 - THREE.MathUtils.smoothstep(p, 0.72, 0.92));
+    const targetFov = baseFov + rushEnvelope * 5.0;
+    const persp = camera as THREE.PerspectiveCamera;
+    if (Math.abs(persp.fov - targetFov) > 0.02) {
+      persp.fov = targetFov;
+      persp.updateProjectionMatrix();
+    }
+
+    // Reveal corridor & runner together smoothly out of haze as hero dissolves (p >= 0.085)
     if (worldGroupRef.current) {
-      worldGroupRef.current.visible = p >= 0.115;
+      worldGroupRef.current.visible = p >= 0.085;
     }
     if (fogRef.current) {
-      const fogReveal = THREE.MathUtils.smoothstep(p, 0.115, 0.26);
-      fogRef.current.near = THREE.MathUtils.lerp(6.5, 11.5, fogReveal);
-      fogRef.current.far = THREE.MathUtils.lerp(17.5, 28.0, fogReveal);
+      const fogReveal = THREE.MathUtils.smoothstep(p, 0.085, 0.21);
+      fogRef.current.near = THREE.MathUtils.lerp(1.6, 11.5, fogReveal);
+      fogRef.current.far = THREE.MathUtils.lerp(5.2, 28.0, fogReveal);
     }
   });
 
@@ -809,7 +820,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
         style={{ width: '100%', height: '100%', display: 'block' }}
       >
         <SceneWakeup isVisible={isVisible} isTabHidden={isTabHidden} />
-        <ChoreographedWorld scrollProgressRef={scrollProgressRef} />
+        <ChoreographedWorld scrollProgressRef={scrollProgressRef} isMobile={isMobile} />
         <Suspense fallback={null}>
           <StridesLogoModel
             scrollProgressRef={scrollProgressRef}
