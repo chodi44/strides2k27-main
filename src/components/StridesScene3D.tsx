@@ -256,14 +256,14 @@ const RunnerGLBModel: React.FC<{
   );
 };
 
-// Desktop camera path: frames Bay 0 (z=-6.0) cleanly from afar then weaves evenly past every bay down to Bay 4 (z=-21.2)
+// Desktop camera path: frames Bay 0 (z=-8.2) cleanly then weaves evenly past every bay down to Bay 4 (z=-20.6)
 const CAM_POS_DESKTOP = [
   new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero centered
   new THREE.Vector3(0, 0.02, 1.45),        // 02 (p=0.12): Forward zoom through dissolving hero
-  new THREE.Vector3(0.35, -0.18, -0.2),    // 03 (p=0.22): Full Bay 0 showcase (#01 & #02 clearly visible ahead at z=-6.0)
-  new THREE.Vector3(-0.95, -0.30, -5.2),   // 04 (p=0.38): Weave left -> spotlights Right Wall #04 & Left Wall #03/#05
-  new THREE.Vector3(0.95, -0.30, -9.8),    // 05 (p=0.54): Weave right -> spotlights Left Wall #05/#07 & Right Wall #06
-  new THREE.Vector3(-0.85, -0.26, -14.2),  // 06 (p=0.68): Weave left -> spotlights Right Wall #08/#10 & Left Wall #07/#09
+  new THREE.Vector3(0.32, -0.18, -0.4),    // 03 (p=0.22): Full Bay 0 (#01/#02) & Bay 1 (#03/#04) ahead
+  new THREE.Vector3(-0.95, -0.30, -5.6),   // 04 (p=0.38): Weave left -> spotlights Right Wall #04/#06 & Left Wall #03/#05
+  new THREE.Vector3(0.95, -0.30, -10.2),   // 05 (p=0.54): Weave right -> spotlights Left Wall #05/#07 & Right Wall #06
+  new THREE.Vector3(-0.85, -0.26, -14.6),  // 06 (p=0.68): Weave left -> spotlights Right Wall #08/#10 & Left Wall #07/#09
   new THREE.Vector3(0.22, -0.16, -17.8),   // 07 (p=0.79): Center framing Bay 4 (#09 & #10) right before gate
   new THREE.Vector3(0, -0.12, -21.0),      // 08 (p=0.88): Monumental gate threshold
   new THREE.Vector3(0, -0.12, -27.2),      // 09 (p=1.00): Pass through golden portal
@@ -271,36 +271,36 @@ const CAM_POS_DESKTOP = [
 
 const CAM_LOOK_DESKTOP = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, 0.04, -3.0),
-  new THREE.Vector3(-0.15, -0.36, -6.5),
-  new THREE.Vector3(0.45, -0.44, -10.2),
-  new THREE.Vector3(-0.45, -0.42, -14.6),
-  new THREE.Vector3(0.38, -0.38, -19.2),
+  new THREE.Vector3(0, 0.04, -3.5),
+  new THREE.Vector3(-0.12, -0.34, -8.5),
+  new THREE.Vector3(0.45, -0.44, -11.5),
+  new THREE.Vector3(-0.45, -0.42, -15.5),
+  new THREE.Vector3(0.38, -0.38, -19.5),
   new THREE.Vector3(0, -0.22, -23.0),
   new THREE.Vector3(0, -0.05, -26.5),
   new THREE.Vector3(0, -0.05, -33.0),
 ];
 
-// Mobile portrait camera path: wider FOV + centered framing keeps ALL bays (z=-6.0 to -21.2) inside narrow screen
+// Mobile portrait camera path: wide-angle 68° lens + 10m entry clearance ensures Bay 0 (#01/#02) & Bay 1 (#03/#04) appear completely inside portrait phone width
 const CAM_POS_MOBILE = [
-  new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00)
-  new THREE.Vector3(0, 0.02, 1.55),        // 02 (p=0.12)
-  new THREE.Vector3(0.12, -0.10, -0.2),    // 03 (p=0.22): Full Bay 0 (#01 & #02 both visible ahead)
-  new THREE.Vector3(-0.24, -0.14, -5.2),   // 04 (p=0.38)
-  new THREE.Vector3(0.24, -0.14, -9.8),    // 05 (p=0.54)
-  new THREE.Vector3(-0.22, -0.12, -14.2),  // 06 (p=0.68)
-  new THREE.Vector3(0, -0.10, -17.8),      // 07 (p=0.79): Frames Bay 4 (#09 & #10) cleanly before gate
+  new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero
+  new THREE.Vector3(0, 0.02, 2.0),         // 02 (p=0.12): Dissolving Hero transition
+  new THREE.Vector3(0.08, -0.10, 1.8),     // 03 (p=0.20): Wide vantage 10m ahead of Bay 0 (z=-8.2) -> #01, #02, #03, #04 ALL inside screen!
+  new THREE.Vector3(-0.22, -0.14, -4.4),   // 04 (p=0.38): Pass Bay 0 & Bay 1
+  new THREE.Vector3(0.22, -0.14, -9.2),    // 05 (p=0.54): Pass Bay 2 (#05/#06)
+  new THREE.Vector3(-0.20, -0.12, -13.6),  // 06 (p=0.68): Pass Bay 3 (#07/#08)
+  new THREE.Vector3(0, -0.10, -17.4),      // 07 (p=0.79): Pass Bay 4 (#09/#10) right before gate
   new THREE.Vector3(0, -0.08, -21.0),      // 08 (p=0.88)
   new THREE.Vector3(0, -0.08, -27.2),      // 09 (p=1.00)
 ];
 
 const CAM_LOOK_MOBILE = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, 0.04, -3.0),
-  new THREE.Vector3(-0.06, -0.30, -6.8),
-  new THREE.Vector3(0.12, -0.32, -10.8),
-  new THREE.Vector3(-0.12, -0.32, -15.0),
-  new THREE.Vector3(0.10, -0.30, -19.5),
+  new THREE.Vector3(0, 0.04, -3.5),
+  new THREE.Vector3(-0.04, -0.28, -9.0),
+  new THREE.Vector3(0.10, -0.32, -12.0),
+  new THREE.Vector3(-0.10, -0.32, -16.0),
+  new THREE.Vector3(0.08, -0.30, -19.8),
   new THREE.Vector3(0, -0.20, -23.0),
   new THREE.Vector3(0, -0.05, -26.5),
   new THREE.Vector3(0, -0.05, -33.0),
@@ -309,8 +309,8 @@ const CAM_LOOK_MOBILE = [
 function mapScrollToCamT(p: number): number {
   const s = 1 / 8;
   if (p <= 0.12) return (p / 0.12) * s;
-  if (p <= 0.22) return s + ((p - 0.12) / 0.10) * s;
-  if (p <= 0.38) return 2 * s + ((p - 0.22) / 0.16) * s;
+  if (p <= 0.20) return s + ((p - 0.12) / 0.08) * s;
+  if (p <= 0.38) return 2 * s + ((p - 0.20) / 0.18) * s;
   if (p <= 0.54) return 3 * s + ((p - 0.38) / 0.16) * s;
   if (p <= 0.68) return 4 * s + ((p - 0.54) / 0.14) * s;
   if (p <= 0.79) return 5 * s + ((p - 0.68) / 0.11) * s;
@@ -580,14 +580,20 @@ const DepartmentWallPlaque: React.FC<{
   rotationY: number;
 }> = ({ department, index, position, rotationY }) => {
   const accent = department.accent_color || '#f2d06b';
+  const { gl } = useThree();
+  const maxAniso = useMemo(() => Math.min(8, gl.capabilities.getMaxAnisotropy()), [gl]);
 
   const plaqueTex = useMemo(() => {
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
+    c.width = 1024;
+    c.height = 512;
     const ctx = c.getContext('2d');
+    if (ctx) ctx.scale(2, 2);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
 
     const paintBase = (logoImg?: HTMLImageElement) => {
       if (!ctx) return;
@@ -705,7 +711,7 @@ const DepartmentWallPlaque: React.FC<{
         cancelled = true;
       },
     };
-  }, [department.festival_name, department.department_name, department.logo_url, department.cover_image_url, accent, index]);
+  }, [department.festival_name, department.department_name, department.logo_url, department.cover_image_url, accent, index, maxAniso]);
 
   useEffect(() => {
     return () => {
@@ -742,10 +748,11 @@ const ChoreographedWorld: React.FC<{
 }> = ({ scrollProgressRef, isMobile, departments }) => {
   const worldGroupRef = useRef<THREE.Group>(null);
   const fogRef = useRef<THREE.Fog>(null);
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
+  const maxAniso = useMemo(() => Math.min(8, gl.capabilities.getMaxAnisotropy()), [gl]);
   const desiredPos = useMemo(() => new THREE.Vector3(), []);
   const desiredLook = useMemo(() => new THREE.Vector3(), []);
-  const baseFov = isMobile ? 54 : 38;
+  const baseFov = isMobile ? 48 : 38;
 
   const { trackTexture, plazaTexture, wallTexture } = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -780,6 +787,7 @@ const ChoreographedWorld: React.FC<{
     trackTex.wrapS = THREE.RepeatWrapping;
     trackTex.wrapT = THREE.RepeatWrapping;
     trackTex.repeat.set(1, 14);
+    trackTex.anisotropy = maxAniso;
 
     // Wide outer plaza deck pattern (eliminates abrupt floor cliff edges on left & right)
     const pc = document.createElement('canvas');
@@ -804,34 +812,35 @@ const ChoreographedWorld: React.FC<{
     pTex.wrapS = THREE.RepeatWrapping;
     pTex.wrapT = THREE.RepeatWrapping;
     pTex.repeat.set(14, 18);
+    pTex.anisotropy = maxAniso;
 
-    // Architectural paneled side wall texture
+    // Crisp high-res architectural paneled side wall texture (with anisotropic sharpness at grazing mobile angles)
     const wc = document.createElement('canvas');
-    wc.width = 512;
-    wc.height = 256;
+    wc.width = 1024;
+    wc.height = 512;
     const wctx = wc.getContext('2d');
     if (wctx) {
-      const grad = wctx.createLinearGradient(0, 0, 0, 256);
-      grad.addColorStop(0, '#182032');
-      grad.addColorStop(0.55, '#131826');
-      grad.addColorStop(1, '#0e121c');
+      const grad = wctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, '#212d48');
+      grad.addColorStop(0.55, '#172034');
+      grad.addColorStop(1, '#101624');
       wctx.fillStyle = grad;
-      wctx.fillRect(0, 0, 512, 256);
-      // Vertical titanium bay panel seams + subtle horizontal ribs
-      wctx.strokeStyle = 'rgba(136, 182, 255, 0.22)';
-      wctx.lineWidth = 3;
-      for (let x = 0; x <= 512; x += 128) {
+      wctx.fillRect(0, 0, 1024, 512);
+      // Vertical titanium bay panel seams + crisp horizontal ribs
+      wctx.strokeStyle = 'rgba(148, 194, 255, 0.34)';
+      wctx.lineWidth = 4;
+      for (let x = 0; x <= 1024; x += 256) {
         wctx.beginPath();
         wctx.moveTo(x, 0);
-        wctx.lineTo(x, 256);
+        wctx.lineTo(x, 512);
         wctx.stroke();
       }
-      wctx.strokeStyle = 'rgba(242, 208, 107, 0.14)';
-      wctx.lineWidth = 2;
-      for (const y of [64, 192]) {
+      wctx.strokeStyle = 'rgba(242, 208, 107, 0.22)';
+      wctx.lineWidth = 3;
+      for (const y of [128, 384]) {
         wctx.beginPath();
         wctx.moveTo(0, y);
-        wctx.lineTo(512, y);
+        wctx.lineTo(1024, y);
         wctx.stroke();
       }
     }
@@ -839,9 +848,10 @@ const ChoreographedWorld: React.FC<{
     wTex.wrapS = THREE.RepeatWrapping;
     wTex.wrapT = THREE.ClampToEdgeWrapping;
     wTex.repeat.set(10, 1);
+    wTex.anisotropy = maxAniso;
 
     return { trackTexture: trackTex, plazaTexture: pTex, wallTexture: wTex };
-  }, []);
+  }, [maxAniso]);
 
   const spatialPoints = useMemo(() => {
     const count = 180;
@@ -880,10 +890,11 @@ const ChoreographedWorld: React.FC<{
     camera.up.set(desiredPos.x * 0.02, 1, 0).normalize();
     camera.lookAt(desiredLook);
 
-    // Subtle dynamic FOV surge for cinematic speed without per-frame fighting
+    // Smoothly widen mobile FOV (48° -> 68°) when entering narrow corridor so left & right Bay 0 (#01/#02) walls fit in frame
+    const corridorWide = THREE.MathUtils.smoothstep(p, 0.08, 0.18) * (1 - THREE.MathUtils.smoothstep(p, 0.76, 0.92));
     const rushEnvelope =
-      THREE.MathUtils.smoothstep(p, 0.1, 0.35) * (1 - THREE.MathUtils.smoothstep(p, 0.74, 0.92));
-    const targetFov = baseFov + rushEnvelope * (isMobile ? 4.0 : 5.0);
+      THREE.MathUtils.smoothstep(p, 0.14, 0.4) * (1 - THREE.MathUtils.smoothstep(p, 0.74, 0.92));
+    const targetFov = baseFov + (isMobile ? corridorWide * 20.0 : rushEnvelope * 5.0);
     const persp = camera as THREE.PerspectiveCamera;
     if (Math.abs(persp.fov - targetFov) > 0.02) {
       persp.fov = targetFov;
@@ -967,7 +978,7 @@ const ChoreographedWorld: React.FC<{
         ))}
 
         {/* 6 Expansive architectural stadium arches flanking all 5 wall plaque bays down to the gate */}
-        {[-4.1, -7.9, -11.7, -15.5, -19.3, -23.1].map((z) => (
+        {[-6.65, -9.75, -12.85, -15.95, -19.05, -22.15].map((z) => (
           <group key={`arch-${z}`} position={[0, 0.4, z]}>
             {/* Overhead structural steel canopy beam */}
             <mesh position={[0, 2.55, 0]}>
@@ -995,11 +1006,11 @@ const ChoreographedWorld: React.FC<{
           </group>
         ))}
 
-        {/* Unobstructed Branch & Department Festival Logo Plaques evenly filling Bay 0 (z=-6.0) through Bay 4 (z=-21.2 right before gate) */}
+        {/* Unobstructed Branch & Department Festival Logo Plaques evenly filling Bay 0 (z=-8.2) through Bay 4 (z=-20.6 right before gate) */}
         {departments.slice(0, 10).map((dept, idx) => {
           const isLeft = idx % 2 === 0;
           const bayIndex = Math.floor(idx / 2);
-          const bayZ = -6.0 - bayIndex * 3.8;
+          const bayZ = -8.2 - bayIndex * 3.1;
           return (
             <DepartmentWallPlaque
               key={dept.id}
@@ -1122,8 +1133,8 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   return (
     <CanvasErrorBoundary onError={onModelError}>
       <Canvas
-        dpr={[1, 1.5]}
-        camera={{ position: [0, 0, 3.2], fov: isMobile ? 54 : 38, near: 0.1, far: 75 }}
+        dpr={isMobile ? [1.25, 2] : [1, 1.5]}
+        camera={{ position: [0, 0, 3.2], fov: isMobile ? 48 : 38, near: 0.1, far: 75 }}
         frameloop={frameloop}
         gl={{ antialias: true, powerPreference: 'default', alpha: true }}
         onCreated={({ gl, invalidate }) => {
