@@ -256,52 +256,52 @@ const RunnerGLBModel: React.FC<{
   );
 };
 
-// Desktop camera path: weaves through S-curves so left & right wall branch plaques enter clearly
+// Desktop camera path: frames Bay 0 (z=-6.0) cleanly from afar then weaves evenly past every bay down to Bay 4 (z=-21.2)
 const CAM_POS_DESKTOP = [
   new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero centered
   new THREE.Vector3(0, 0.02, 1.45),        // 02 (p=0.12): Forward zoom through dissolving hero
-  new THREE.Vector3(0.85, -0.22, -0.6),    // 03 (p=0.24): Enter right -> spotlights Left Wall 01/03
-  new THREE.Vector3(-1.15, -0.34, -5.8),   // 04 (p=0.40): Weave left -> spotlights Right Wall 02/04
-  new THREE.Vector3(1.15, -0.34, -10.8),   // 05 (p=0.56): Weave right -> spotlights Left Wall 05/07
-  new THREE.Vector3(-0.95, -0.28, -15.6),  // 06 (p=0.70): Weave left -> spotlights Right Wall 06/08/10
-  new THREE.Vector3(0.25, -0.18, -19.2),   // 07 (p=0.80): Center behind runner before gate
-  new THREE.Vector3(0, -0.12, -21.2),      // 08 (p=0.88): Monumental gate threshold
+  new THREE.Vector3(0.35, -0.18, -0.2),    // 03 (p=0.22): Full Bay 0 showcase (#01 & #02 clearly visible ahead at z=-6.0)
+  new THREE.Vector3(-0.95, -0.30, -5.2),   // 04 (p=0.38): Weave left -> spotlights Right Wall #04 & Left Wall #03/#05
+  new THREE.Vector3(0.95, -0.30, -9.8),    // 05 (p=0.54): Weave right -> spotlights Left Wall #05/#07 & Right Wall #06
+  new THREE.Vector3(-0.85, -0.26, -14.2),  // 06 (p=0.68): Weave left -> spotlights Right Wall #08/#10 & Left Wall #07/#09
+  new THREE.Vector3(0.22, -0.16, -17.8),   // 07 (p=0.79): Center framing Bay 4 (#09 & #10) right before gate
+  new THREE.Vector3(0, -0.12, -21.0),      // 08 (p=0.88): Monumental gate threshold
   new THREE.Vector3(0, -0.12, -27.2),      // 09 (p=1.00): Pass through golden portal
 ];
 
 const CAM_LOOK_DESKTOP = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, 0.04, -2.6),
-  new THREE.Vector3(-0.45, -0.42, -5.5),
-  new THREE.Vector3(0.55, -0.48, -10.2),
-  new THREE.Vector3(-0.55, -0.45, -14.8),
-  new THREE.Vector3(0.45, -0.40, -19.2),
-  new THREE.Vector3(0, -0.25, -23.5),
+  new THREE.Vector3(0, 0.04, -3.0),
+  new THREE.Vector3(-0.15, -0.36, -6.5),
+  new THREE.Vector3(0.45, -0.44, -10.2),
+  new THREE.Vector3(-0.45, -0.42, -14.6),
+  new THREE.Vector3(0.38, -0.38, -19.2),
+  new THREE.Vector3(0, -0.22, -23.0),
   new THREE.Vector3(0, -0.05, -26.5),
   new THREE.Vector3(0, -0.05, -33.0),
 ];
 
-// Mobile portrait camera path: wider FOV + gentle centered weave keeps BOTH walls & branch logos inside narrow screens
+// Mobile portrait camera path: wider FOV + centered framing keeps ALL bays (z=-6.0 to -21.2) inside narrow screen
 const CAM_POS_MOBILE = [
   new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00)
   new THREE.Vector3(0, 0.02, 1.55),        // 02 (p=0.12)
-  new THREE.Vector3(0.22, -0.10, -0.5),    // 03 (p=0.24)
-  new THREE.Vector3(-0.28, -0.14, -5.8),   // 04 (p=0.40)
-  new THREE.Vector3(0.28, -0.14, -10.8),   // 05 (p=0.56)
-  new THREE.Vector3(-0.24, -0.12, -15.6),  // 06 (p=0.70)
-  new THREE.Vector3(0, -0.10, -19.2),      // 07 (p=0.80)
-  new THREE.Vector3(0, -0.08, -21.2),      // 08 (p=0.88)
+  new THREE.Vector3(0.12, -0.10, -0.2),    // 03 (p=0.22): Full Bay 0 (#01 & #02 both visible ahead)
+  new THREE.Vector3(-0.24, -0.14, -5.2),   // 04 (p=0.38)
+  new THREE.Vector3(0.24, -0.14, -9.8),    // 05 (p=0.54)
+  new THREE.Vector3(-0.22, -0.12, -14.2),  // 06 (p=0.68)
+  new THREE.Vector3(0, -0.10, -17.8),      // 07 (p=0.79): Frames Bay 4 (#09 & #10) cleanly before gate
+  new THREE.Vector3(0, -0.08, -21.0),      // 08 (p=0.88)
   new THREE.Vector3(0, -0.08, -27.2),      // 09 (p=1.00)
 ];
 
 const CAM_LOOK_MOBILE = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, 0.04, -2.6),
-  new THREE.Vector3(-0.12, -0.32, -6.2),
-  new THREE.Vector3(0.14, -0.34, -10.6),
-  new THREE.Vector3(-0.14, -0.32, -15.2),
-  new THREE.Vector3(0.12, -0.30, -19.6),
-  new THREE.Vector3(0, -0.2, -23.5),
+  new THREE.Vector3(0, 0.04, -3.0),
+  new THREE.Vector3(-0.06, -0.30, -6.8),
+  new THREE.Vector3(0.12, -0.32, -10.8),
+  new THREE.Vector3(-0.12, -0.32, -15.0),
+  new THREE.Vector3(0.10, -0.30, -19.5),
+  new THREE.Vector3(0, -0.20, -23.0),
   new THREE.Vector3(0, -0.05, -26.5),
   new THREE.Vector3(0, -0.05, -33.0),
 ];
@@ -309,12 +309,12 @@ const CAM_LOOK_MOBILE = [
 function mapScrollToCamT(p: number): number {
   const s = 1 / 8;
   if (p <= 0.12) return (p / 0.12) * s;
-  if (p <= 0.24) return s + ((p - 0.12) / 0.12) * s;
-  if (p <= 0.40) return 2 * s + ((p - 0.24) / 0.16) * s;
-  if (p <= 0.56) return 3 * s + ((p - 0.40) / 0.16) * s;
-  if (p <= 0.70) return 4 * s + ((p - 0.56) / 0.14) * s;
-  if (p <= 0.80) return 5 * s + ((p - 0.70) / 0.10) * s;
-  if (p <= 0.88) return 6 * s + ((p - 0.80) / 0.08) * s;
+  if (p <= 0.22) return s + ((p - 0.12) / 0.10) * s;
+  if (p <= 0.38) return 2 * s + ((p - 0.22) / 0.16) * s;
+  if (p <= 0.54) return 3 * s + ((p - 0.38) / 0.16) * s;
+  if (p <= 0.68) return 4 * s + ((p - 0.54) / 0.14) * s;
+  if (p <= 0.79) return 5 * s + ((p - 0.68) / 0.11) * s;
+  if (p <= 0.88) return 6 * s + ((p - 0.79) / 0.09) * s;
   return 7 * s + ((p - 0.88) / 0.12) * s;
 }
 
@@ -966,8 +966,8 @@ const ChoreographedWorld: React.FC<{
           </group>
         ))}
 
-        {/* 7 Expansive architectural stadium arches flanking each wall plaque bay cleanly */}
-        {[-2.4, -6.0, -9.6, -13.2, -16.8, -20.4, -23.5].map((z) => (
+        {/* 6 Expansive architectural stadium arches flanking all 5 wall plaque bays down to the gate */}
+        {[-4.1, -7.9, -11.7, -15.5, -19.3, -23.1].map((z) => (
           <group key={`arch-${z}`} position={[0, 0.4, z]}>
             {/* Overhead structural steel canopy beam */}
             <mesh position={[0, 2.55, 0]}>
@@ -995,11 +995,11 @@ const ChoreographedWorld: React.FC<{
           </group>
         ))}
 
-        {/* Unobstructed Branch & Department Festival Logo Plaques (angled 15° toward oncoming camera for full visibility on desktop & mobile) */}
+        {/* Unobstructed Branch & Department Festival Logo Plaques evenly filling Bay 0 (z=-6.0) through Bay 4 (z=-21.2 right before gate) */}
         {departments.slice(0, 10).map((dept, idx) => {
           const isLeft = idx % 2 === 0;
           const bayIndex = Math.floor(idx / 2);
-          const bayZ = -4.2 - bayIndex * 3.6;
+          const bayZ = -6.0 - bayIndex * 3.8;
           return (
             <DepartmentWallPlaque
               key={dept.id}
