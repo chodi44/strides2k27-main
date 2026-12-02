@@ -3,12 +3,14 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { Department } from '../types/festival';
 
 interface StridesScene3DProps {
   scrollProgressRef: React.MutableRefObject<number>;
   isVisible: boolean;
   isTabHidden: boolean;
   isMobile: boolean;
+  departments?: Department[];
   onModelReady: () => void;
   onModelError: () => void;
 }
@@ -220,22 +222,22 @@ const RunnerGLBModel: React.FC<{
     root.visible = active;
     if (!active) return;
 
-    const journeyT = THREE.MathUtils.clamp((p - 0.095) / 0.685, 0, 1);
-    const travelZ = -1.75 - journeyT * 6.85;
+    const journeyT = THREE.MathUtils.clamp((p - 0.09) / 0.72, 0, 1);
+    const travelZ = -1.6 - journeyT * 21.2;
     root.position.set(0, -1.34, travelZ);
 
     const firstClip = Object.keys(actions)[0];
     const runAction = actions['Run_03'] || (firstClip ? actions[firstClip] : null);
     if (runAction) {
       const clipDuration = runAction.getClip().duration || 0.8;
-      // 6.4m travel / ~2.2m stride ~ 2.91 cycles -> match feet to corridor floor
-      const cycleTime = (journeyT * 3.0 * clipDuration) % clipDuration;
+      // 21.2m travel / ~2.23m stride ~ 9.5 full cycles -> feet lock cleanly to long avenue track
+      const cycleTime = (journeyT * 9.5 * clipDuration) % clipDuration;
       runAction.time = cycleTime;
       mixer.update(0);
     }
 
     if (shadowRef.current) {
-      const bob = Math.abs(Math.sin(journeyT * Math.PI * 2 * 3.0));
+      const bob = Math.abs(Math.sin(journeyT * Math.PI * 2 * 9.5));
       const s = 1 - bob * 0.12;
       shadowRef.current.scale.set(s, s, 1);
     }
@@ -243,45 +245,49 @@ const RunnerGLBModel: React.FC<{
 
   return (
     <group ref={rootRef} visible={false}>
+      <pointLight position={[0, 1.4, 0.8]} intensity={1.35} distance={6} color="#ffe39f" />
       <mesh ref={shadowRef} position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.36, 24]} />
         <meshBasicMaterial color="#0b0c10" transparent opacity={0.45} />
       </mesh>
-      {/* Face -Z down the corridor toward the mechanical gate */}
-      <primitive object={scene} scale={0.72} rotation={[0, Math.PI, 0]} />
+      {/* Face -Z down the grand arena track toward the monumental gate */}
+      <primitive object={scene} scale={0.76} rotation={[0, Math.PI, 0]} />
     </group>
   );
 };
 
-// Camera path: Forward Hero Zoom -> Corridor Glide -> Runner Follow -> Gate Approach -> Portal Pass-Through
+// Camera path across expanded 25m boulevard: Hero -> Zoom -> Entry -> Right Orbit -> Left Orbit -> Final Sprint -> Gate -> Portal
 const CAM_POS_WAYPOINTS = [
-  new THREE.Vector3(0, 0.0, 3.2),        // 01 (p=0.00): Hero centered
-  new THREE.Vector3(0, 0.02, 1.45),      // 02 (p=0.12): Energetic forward zoom through dissolving logo
-  new THREE.Vector3(0.42, -0.18, -0.4),  // 03 (p=0.24): Glide into corridor behind runner
-  new THREE.Vector3(1.15, -0.42, -2.9),  // 04 (p=0.50): Runner right-quarter follow
-  new THREE.Vector3(-1.05, -0.38, -6.1), // 05 (p=0.72): Runner left-quarter follow
-  new THREE.Vector3(0, -0.15, -7.8),     // 06 (p=0.85): Gate approach (outside z=-10.6 gate)
-  new THREE.Vector3(0, -0.15, -12.2),    // 07 (p=1.00): Pass through open doorway
+  new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero centered
+  new THREE.Vector3(0, 0.02, 1.45),        // 02 (p=0.12): Forward zoom through dissolving hero
+  new THREE.Vector3(0.65, -0.22, -0.4),    // 03 (p=0.24): Enter wide boulevard behind runner
+  new THREE.Vector3(1.65, -0.42, -6.2),    // 04 (p=0.44): Sweep right-quarter low tracking shot
+  new THREE.Vector3(-1.65, -0.38, -13.2),  // 05 (p=0.64): Sweep left-quarter wide orbit shot
+  new THREE.Vector3(0.32, -0.18, -19.2),   // 06 (p=0.78): Straighten behind runner for final sprint
+  new THREE.Vector3(0, -0.12, -21.2),      // 07 (p=0.87): Monumental gate threshold (doors open)
+  new THREE.Vector3(0, -0.12, -27.2),      // 08 (p=1.00): Pass through bright golden portal
 ];
 
 const CAM_LOOK_WAYPOINTS = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, 0.04, -2.4),
-  new THREE.Vector3(0, -0.5, -3.2),
-  new THREE.Vector3(0, -0.68, -4.6),
-  new THREE.Vector3(0, -0.62, -7.6),
-  new THREE.Vector3(0, -0.1, -11.5),
-  new THREE.Vector3(0, -0.1, -16.0),
+  new THREE.Vector3(0, 0.04, -2.6),
+  new THREE.Vector3(0, -0.5, -5.2),
+  new THREE.Vector3(0, -0.62, -9.8),
+  new THREE.Vector3(0, -0.58, -16.8),
+  new THREE.Vector3(0, -0.28, -23.5),
+  new THREE.Vector3(0, -0.05, -26.5),
+  new THREE.Vector3(0, -0.05, -33.0),
 ];
 
 function mapScrollToCamT(p: number): number {
-  const s = 1 / 6;
+  const s = 1 / 7;
   if (p <= 0.12) return (p / 0.12) * s;
   if (p <= 0.24) return s + ((p - 0.12) / 0.12) * s;
-  if (p <= 0.50) return 2 * s + ((p - 0.24) / 0.26) * s;
-  if (p <= 0.72) return 3 * s + ((p - 0.50) / 0.22) * s;
-  if (p <= 0.85) return 4 * s + ((p - 0.72) / 0.13) * s;
-  return 5 * s + ((p - 0.85) / 0.15) * s;
+  if (p <= 0.44) return 2 * s + ((p - 0.24) / 0.20) * s;
+  if (p <= 0.64) return 3 * s + ((p - 0.44) / 0.20) * s;
+  if (p <= 0.78) return 4 * s + ((p - 0.64) / 0.14) * s;
+  if (p <= 0.87) return 5 * s + ((p - 0.78) / 0.09) * s;
+  return 6 * s + ((p - 0.87) / 0.13) * s;
 }
 
 function easeInOutCubic(x: number): number {
@@ -394,13 +400,13 @@ const MechanicalGate3D: React.FC<{
   const goldTrimProps = { color: '#d4af37', metalness: 0.88, roughness: 0.24 };
 
   return (
-    <group position={[0, 0.15, -10.6]}>
-      {/* Threshold contact shadow */}
-      <mesh position={[0, -1.49, 0.25]} rotation={[-Math.PI / 2, 0, 0]}>
+    <group position={[0, 0.25, -24.5]} scale={1.22}>
+      {/* Threshold contact shadow sitting flush on arena sprint floor */}
+      <mesh position={[0, -1.30, 0.25]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[5.5, 1.4]} />
         <meshBasicMaterial color="#0b0c10" transparent opacity={0.38} depthWrite={false} />
       </mesh>
-      {/* Portal chamber floor positioned below the main track floor (-1.35w) to prevent z-occlusion */}
+      {/* Portal chamber floor positioned below the main track floor to prevent z-occlusion */}
       <mesh position={[0, -1.53, -3.0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[14, 14]} />
         <meshStandardMaterial color="#1a1f2e" metalness={0.35} roughness={0.52} />
@@ -520,10 +526,192 @@ const MechanicalGate3D: React.FC<{
   );
 };
 
+function getBranchCode(deptName: string, festivalName: string): string {
+  const n = deptName.toLowerCase();
+  if (n.includes('data science')) return 'DS';
+  if (n.includes('machine learning') || n.includes('ai & ml')) return 'AI/ML';
+  if (n.includes('cyber')) return 'CYBER';
+  if (n.includes('artificial intelligence')) return 'AI';
+  if (n.includes('computer science')) return 'CSE';
+  if (n.includes('information technology')) return 'IT';
+  if (n.includes('electronics')) return 'ECE';
+  if (n.includes('electrical')) return 'EEE';
+  if (n.includes('civil')) return 'CE';
+  if (n.includes('mechanical')) return 'ME';
+  return festivalName.slice(0, 3).toUpperCase();
+}
+
+/**
+ * Renders one illuminated department festival plaque mounted on the left or right stadium wall,
+ * showing the uploaded department logo (when available) or a high-contrast geometric branch crest + festival title.
+ */
+const DepartmentWallPlaque: React.FC<{
+  department: Department;
+  index: number;
+  position: [number, number, number];
+  rotationY: number;
+}> = ({ department, index, position, rotationY }) => {
+  const accent = department.accent_color || '#f2d06b';
+
+  const plaqueTex = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+
+    const paintBase = (logoImg?: HTMLImageElement) => {
+      if (!ctx) return;
+      const bg = ctx.createLinearGradient(0, 0, 512, 256);
+      bg.addColorStop(0, '#10182b');
+      bg.addColorStop(1, '#19243d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Subtle corner accent glow
+      const glow = ctx.createRadialGradient(98, 128, 10, 98, 128, 150);
+      glow.addColorStop(0, `${accent}44`);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Hairline border frame
+      ctx.strokeStyle = `${accent}aa`;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, 492, 236);
+
+      // Left crest medallion box
+      ctx.fillStyle = '#090e1a';
+      ctx.strokeStyle = `${accent}cc`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(28, 42, 136, 172, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      if (logoImg) {
+        const pad = 12;
+        const maxW = 136 - pad * 2;
+        const maxH = 172 - pad * 2;
+        const scale = Math.min(maxW / logoImg.naturalWidth, maxH / logoImg.naturalHeight);
+        const w = logoImg.naturalWidth * scale;
+        const h = logoImg.naturalHeight * scale;
+        ctx.drawImage(logoImg, 28 + (136 - w) / 2, 42 + (172 - h) / 2, w, h);
+      } else {
+        const code = getBranchCode(department.department_name, department.festival_name);
+        ctx.strokeStyle = `${accent}55`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(96, 114, 42, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = accent;
+        ctx.font = '700 28px "Manrope", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(code, 96, 116);
+
+        ctx.fillStyle = 'rgba(247, 245, 239, 0.7)';
+        ctx.font = '600 13px "Manrope", system-ui, sans-serif';
+        ctx.fillText('STRIDES 2K27', 96, 186);
+      }
+
+      // Index pill top-right
+      ctx.fillStyle = `${accent}26`;
+      ctx.beginPath();
+      ctx.roundRect(434, 24, 52, 28, 14);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.font = '700 15px "Manrope", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(index + 1).padStart(2, '0'), 460, 39);
+
+      // Right copy block
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = accent;
+      ctx.font = '700 14px "Manrope", system-ui, sans-serif';
+      ctx.fillText('DEPARTMENT FESTIVAL', 184, 72);
+
+      ctx.fillStyle = '#f7f5ef';
+      ctx.font = '800 34px "Unbounded", "Manrope", system-ui, sans-serif';
+      ctx.fillText(department.festival_name, 184, 122, 296);
+
+      // Department name (cleanly wrapped up to 2 lines)
+      ctx.fillStyle = '#d0d3da';
+      ctx.font = '500 18px "Manrope", system-ui, sans-serif';
+      const words = department.department_name.split(' ');
+      let line1 = '';
+      let line2 = '';
+      for (const word of words) {
+        if ((line1 + ' ' + word).trim().length <= 28 && !line2) {
+          line1 = (line1 + ' ' + word).trim();
+        } else {
+          line2 = (line2 + ' ' + word).trim();
+        }
+      }
+      ctx.fillText(line1, 184, 166, 296);
+      if (line2) ctx.fillText(line2, 184, 192, 296);
+    };
+
+    paintBase();
+
+    const logoSrc = department.logo_url || department.cover_image_url;
+    let cancelled = false;
+    if (logoSrc) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (cancelled) return;
+        paintBase(img);
+        tex.needsUpdate = true;
+      };
+      img.src = logoSrc;
+    }
+
+    return {
+      tex,
+      cancel: () => {
+        cancelled = true;
+      },
+    };
+  }, [department.festival_name, department.department_name, department.logo_url, department.cover_image_url, accent, index]);
+
+  useEffect(() => {
+    return () => {
+      plaqueTex.cancel();
+      plaqueTex.tex.dispose();
+    };
+  }, [plaqueTex]);
+
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Dark titanium housing frame */}
+      <mesh position={[0, 0, -0.025]}>
+        <boxGeometry args={[2.32, 1.16, 0.05]} />
+        <meshStandardMaterial color="#1d2436" metalness={0.78} roughness={0.32} />
+      </mesh>
+      {/* Top & bottom glowing accent bar brackets */}
+      <mesh position={[0, 0.6, 0.01]}>
+        <boxGeometry args={[1.6, 0.025, 0.04]} />
+        <meshBasicMaterial color={accent} />
+      </mesh>
+      {/* Illuminated crisp canvas display */}
+      <mesh position={[0, 0, 0.008]}>
+        <planeGeometry args={[2.22, 1.06]} />
+        <meshBasicMaterial map={plaqueTex.tex} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+};
+
 const ChoreographedWorld: React.FC<{
   scrollProgressRef: React.MutableRefObject<number>;
   isMobile: boolean;
-}> = ({ scrollProgressRef, isMobile }) => {
+  departments: Department[];
+}> = ({ scrollProgressRef, isMobile, departments }) => {
   const worldGroupRef = useRef<THREE.Group>(null);
   const fogRef = useRef<THREE.Fog>(null);
   const { camera } = useThree();
@@ -531,51 +719,111 @@ const ChoreographedWorld: React.FC<{
   const desiredLook = useMemo(() => new THREE.Vector3(), []);
   const baseFov = isMobile ? 44 : 36;
 
-  const trackTexture = useMemo(() => {
+  const { trackTexture, plazaTexture, wallTexture } = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
+    canvas.width = 512;
+    canvas.height = 512;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.fillStyle = '#141a29';
-      ctx.fillRect(0, 0, 256, 256);
-      // Crisp cyber-blueprint grid ribs along corridor
-      ctx.strokeStyle = 'rgba(116, 178, 255, 0.36)';
+      ctx.fillStyle = '#141b2c';
+      ctx.fillRect(0, 0, 512, 512);
+      // Fine architectural lane markings & tech distance ticks
+      ctx.strokeStyle = 'rgba(116, 178, 255, 0.34)';
       ctx.lineWidth = 2;
-      for (let i = 0; i <= 256; i += 64) {
+      for (let i = 0; i <= 512; i += 64) {
         ctx.beginPath();
         ctx.moveTo(0, i);
-        ctx.lineTo(256, i);
+        ctx.lineTo(512, i);
         ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.moveTo(64, 0);
-      ctx.lineTo(64, 256);
-      ctx.moveTo(192, 0);
-      ctx.lineTo(192, 256);
-      ctx.stroke();
-      // Luminous amber center guide dashes
-      ctx.fillStyle = 'rgba(245, 213, 120, 0.42)';
-      ctx.fillRect(124, 18, 8, 36);
-      ctx.fillRect(124, 146, 8, 36);
+      for (const x of [96, 176, 336, 416]) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 512);
+        ctx.stroke();
+      }
+      // Illuminated amber sprint center dashes
+      ctx.fillStyle = 'rgba(245, 213, 120, 0.52)';
+      for (let y = 24; y < 512; y += 128) {
+        ctx.fillRect(250, y, 12, 56);
+      }
     }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 8);
-    return tex;
+    const trackTex = new THREE.CanvasTexture(canvas);
+    trackTex.wrapS = THREE.RepeatWrapping;
+    trackTex.wrapT = THREE.RepeatWrapping;
+    trackTex.repeat.set(1, 14);
+
+    // Wide outer plaza deck pattern (eliminates abrupt floor cliff edges on left & right)
+    const pc = document.createElement('canvas');
+    pc.width = 256;
+    pc.height = 256;
+    const pctx = pc.getContext('2d');
+    if (pctx) {
+      pctx.fillStyle = '#0e1320';
+      pctx.fillRect(0, 0, 256, 256);
+      pctx.strokeStyle = 'rgba(90, 142, 232, 0.2)';
+      pctx.lineWidth = 1.5;
+      for (let i = 0; i <= 256; i += 64) {
+        pctx.beginPath();
+        pctx.moveTo(0, i);
+        pctx.lineTo(256, i);
+        pctx.moveTo(i, 0);
+        pctx.lineTo(i, 256);
+        pctx.stroke();
+      }
+    }
+    const pTex = new THREE.CanvasTexture(pc);
+    pTex.wrapS = THREE.RepeatWrapping;
+    pTex.wrapT = THREE.RepeatWrapping;
+    pTex.repeat.set(14, 18);
+
+    // Architectural paneled side wall texture
+    const wc = document.createElement('canvas');
+    wc.width = 512;
+    wc.height = 256;
+    const wctx = wc.getContext('2d');
+    if (wctx) {
+      const grad = wctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#182032');
+      grad.addColorStop(0.55, '#131826');
+      grad.addColorStop(1, '#0e121c');
+      wctx.fillStyle = grad;
+      wctx.fillRect(0, 0, 512, 256);
+      // Vertical titanium bay panel seams + subtle horizontal ribs
+      wctx.strokeStyle = 'rgba(136, 182, 255, 0.22)';
+      wctx.lineWidth = 3;
+      for (let x = 0; x <= 512; x += 128) {
+        wctx.beginPath();
+        wctx.moveTo(x, 0);
+        wctx.lineTo(x, 256);
+        wctx.stroke();
+      }
+      wctx.strokeStyle = 'rgba(242, 208, 107, 0.14)';
+      wctx.lineWidth = 2;
+      for (const y of [64, 192]) {
+        wctx.beginPath();
+        wctx.moveTo(0, y);
+        wctx.lineTo(512, y);
+        wctx.stroke();
+      }
+    }
+    const wTex = new THREE.CanvasTexture(wc);
+    wTex.wrapS = THREE.RepeatWrapping;
+    wTex.wrapT = THREE.ClampToEdgeWrapping;
+    wTex.repeat.set(10, 1);
+
+    return { trackTexture: trackTex, plazaTexture: pTex, wallTexture: wTex };
   }, []);
 
   const spatialPoints = useMemo(() => {
-    const count = 110;
+    const count = 180;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      // Pseudo-random deterministic spiral/tunnel starfield around runner path
       const angle = i * 2.39996;
-      const radius = 2.6 + ((i * 19) % 100) / 36;
+      const radius = 3.2 + ((i * 23) % 100) / 16;
       positions[i * 3] = Math.cos(angle) * radius;
-      positions[i * 3 + 1] = 0.2 + Math.sin(angle) * radius * 0.72;
-      positions[i * 3 + 2] = -1.2 - (i / count) * 12.2;
+      positions[i * 3 + 1] = 0.25 + Math.abs(Math.sin(angle)) * radius * 0.62;
+      positions[i * 3 + 2] = -1.2 - (i / count) * 26.5;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -585,9 +833,11 @@ const ChoreographedWorld: React.FC<{
   useEffect(() => {
     return () => {
       trackTexture.dispose();
+      plazaTexture.dispose();
+      wallTexture.dispose();
       spatialPoints.dispose();
     };
-  }, [trackTexture, spatialPoints]);
+  }, [trackTexture, plazaTexture, wallTexture, spatialPoints]);
 
   useFrame(() => {
     const p = scrollProgressRef.current;
@@ -597,12 +847,12 @@ const ChoreographedWorld: React.FC<{
 
     // Smooth camera follows Lenis scroll 1:1 with zero phase jitter relative to runner; subtle bank applied via up vector before lookAt
     camera.position.copy(desiredPos);
-    camera.up.set(desiredPos.x * 0.022, 1, 0).normalize();
+    camera.up.set(desiredPos.x * 0.02, 1, 0).normalize();
     camera.lookAt(desiredLook);
 
     // Subtle dynamic FOV surge for cinematic speed without per-frame fighting
     const rushEnvelope =
-      THREE.MathUtils.smoothstep(p, 0.1, 0.35) * (1 - THREE.MathUtils.smoothstep(p, 0.72, 0.92));
+      THREE.MathUtils.smoothstep(p, 0.1, 0.35) * (1 - THREE.MathUtils.smoothstep(p, 0.74, 0.92));
     const targetFov = baseFov + rushEnvelope * 5.0;
     const persp = camera as THREE.PerspectiveCamera;
     if (Math.abs(persp.fov - targetFov) > 0.02) {
@@ -610,88 +860,148 @@ const ChoreographedWorld: React.FC<{
       persp.updateProjectionMatrix();
     }
 
-    // Reveal corridor & runner together smoothly out of haze as hero dissolves (p >= 0.085)
+    // Reveal grand stadium corridor & runner together smoothly out of haze as hero dissolves (p >= 0.085)
     if (worldGroupRef.current) {
       worldGroupRef.current.visible = p >= 0.085;
     }
     if (fogRef.current) {
-      const fogReveal = THREE.MathUtils.smoothstep(p, 0.085, 0.21);
-      fogRef.current.near = THREE.MathUtils.lerp(1.6, 11.5, fogReveal);
-      fogRef.current.far = THREE.MathUtils.lerp(5.2, 28.0, fogReveal);
+      const fogReveal = THREE.MathUtils.smoothstep(p, 0.085, 0.22);
+      fogRef.current.near = THREE.MathUtils.lerp(2.2, 16.0, fogReveal);
+      fogRef.current.far = THREE.MathUtils.lerp(6.5, 42.0, fogReveal);
     }
   });
 
   return (
     <>
-      <fog ref={fogRef} attach="fog" args={['#111829', 11.5, 28]} />
+      <fog ref={fogRef} attach="fog" args={['#111829', 16, 42]} />
 
       <hemisphereLight args={['#fff8e8', '#3c4354', 1.32]} />
       <directionalLight position={[0, 1.2, 5.5]} intensity={1.85} color="#fff3d6" />
       <directionalLight position={[3.5, 2.5, 3.0]} intensity={1.35} color="#ffb94d" />
       <directionalLight position={[-3.5, 1.2, 2.5]} intensity={1.08} color="#a6c4eb" />
 
-      {/* Engineering Corridor + Gantry Arches + Runner + Mechanical Gate (hidden in Hero) */}
+      {/* Expansive Stadium Boulevard + Cantilevered Arches + Runner + Monumental Gate (hidden in Hero) */}
       <group ref={worldGroupRef} visible={false}>
-        {/* Textured Cyber Corridor Track Floor */}
-        <mesh position={[0, -1.35, -5.8]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[10, 14]} />
-          <meshStandardMaterial map={trackTexture} color="#283044" metalness={0.38} roughness={0.48} />
+        {/* Wide flanking obsidian plaza deck (32m x 36m so no abrupt ground cliff ever appears) */}
+        <mesh position={[0, -1.39, -13.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[32, 36]} />
+          <meshStandardMaterial map={plazaTexture} color="#1b2234" metalness={0.42} roughness={0.5} />
         </mesh>
 
-        {[-1.5, 1.5].map((x) => (
-          <mesh key={`rail-${x}`} position={[x, -1.32, -5.8]}>
-            <boxGeometry args={[0.035, 0.035, 10.2]} />
-            <meshStandardMaterial color="#f2c95c" metalness={0.85} roughness={0.24} />
+        {/* Elevated central sprint lane deck (5.0m wide x 29m long) */}
+        <mesh position={[0, -1.35, -13.0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[5.0, 29]} />
+          <meshStandardMaterial map={trackTexture} color="#283148" metalness={0.44} roughness={0.42} />
+        </mesh>
+
+        {/* Primary glowing gold sprint rails */}
+        {[-1.85, 1.85].map((x) => (
+          <mesh key={`rail-${x}`} position={[x, -1.32, -13.0]}>
+            <boxGeometry args={[0.04, 0.04, 27.5]} />
+            <meshStandardMaterial color="#f5cf60" metalness={0.86} roughness={0.22} />
           </mesh>
         ))}
 
-        {/* Overhead illuminated architectural gantry arches for tunnel depth */}
-        {[-2.1, -4.1, -6.1, -8.1, -9.8].map((z) => (
-          <group key={`arch-${z}`} position={[0, 0.2, z]}>
-            {/* Top crossbeam */}
-            <mesh position={[0, 2.05, 0]}>
-              <boxGeometry args={[4.4, 0.14, 0.22]} />
-              <meshStandardMaterial color="#1f2638" metalness={0.72} roughness={0.34} />
+        {/* Outer sapphire track edge strips */}
+        {[-2.52, 2.52].map((x) => (
+          <mesh key={`curb-${x}`} position={[x, -1.34, -13.0]}>
+            <boxGeometry args={[0.035, 0.025, 27.5]} />
+            <meshBasicMaterial color="#5898ff" />
+          </mesh>
+        ))}
+
+        {/* Architectural paneled walls enclosing both left and right sides of the 25m avenue */}
+        {[-3.85, 3.85].map((x) => (
+          <group key={`sidewall-${x}`} position={[x, -0.25, -12.8]}>
+            {/* Main paneled architectural titanium wall */}
+            <mesh>
+              <boxGeometry args={[0.26, 2.3, 27.6]} />
+              <meshStandardMaterial map={wallTexture} color="#232b40" metalness={0.62} roughness={0.38} />
             </mesh>
-            {/* Glowing gold top light strip */}
-            <mesh position={[0, 1.96, 0]}>
-              <boxGeometry args={[2.8, 0.025, 0.06]} />
+            {/* Top beveled cornice ledge */}
+            <mesh position={[x > 0 ? -0.06 : 0.06, 1.18, 0]}>
+              <boxGeometry args={[0.38, 0.14, 27.6]} />
+              <meshStandardMaterial color="#2a334a" metalness={0.76} roughness={0.3} />
+            </mesh>
+            {/* Continuous warm gold mid-wall ribbon light */}
+            <mesh position={[x > 0 ? -0.14 : 0.14, 0.25, 0]}>
+              <boxGeometry args={[0.025, 0.045, 27.2]} />
               <meshBasicMaterial color="#f5d578" />
             </mesh>
-            {/* Left & right angled frame columns + cool sapphire light strips */}
-            {[-2.15, 2.15].map((x) => (
+            {/* Lower cool sapphire baseboard glow */}
+            <mesh position={[x > 0 ? -0.14 : 0.14, -1.0, 0]}>
+              <boxGeometry args={[0.025, 0.038, 27.2]} />
+              <meshBasicMaterial color="#5c9eff" />
+            </mesh>
+          </group>
+        ))}
+
+        {/* 7 Expansive architectural stadium arches spanning the 25m avenue */}
+        {[-3.0, -6.5, -10.0, -13.5, -17.0, -20.5, -23.5].map((z) => (
+          <group key={`arch-${z}`} position={[0, 0.4, z]}>
+            {/* Overhead structural steel canopy beam */}
+            <mesh position={[0, 2.55, 0]}>
+              <boxGeometry args={[7.2, 0.18, 0.28]} />
+              <meshStandardMaterial color="#1f2739" metalness={0.76} roughness={0.32} />
+            </mesh>
+            {/* Warm gold keystone overhead strip */}
+            <mesh position={[0, 2.44, 0]}>
+              <boxGeometry args={[4.4, 0.03, 0.08]} />
+              <meshBasicMaterial color="#f5d578" />
+            </mesh>
+            {/* Wide twin architectural columns with cool sapphire vertical light guides */}
+            {[-3.45, 3.45].map((x) => (
               <group key={`col-${z}-${x}`} position={[x, 0.45, 0]}>
                 <mesh>
-                  <boxGeometry args={[0.16, 3.3, 0.22]} />
-                  <meshStandardMaterial color="#1e2433" metalness={0.74} roughness={0.36} />
+                  <boxGeometry args={[0.22, 4.2, 0.28]} />
+                  <meshStandardMaterial color="#1d2434" metalness={0.76} roughness={0.34} />
                 </mesh>
-                <mesh position={[x > 0 ? -0.09 : 0.09, 0.15, 0.06]}>
-                  <boxGeometry args={[0.02, 2.1, 0.04]} />
-                  <meshBasicMaterial color="#68a6ff" />
+                <mesh position={[x > 0 ? -0.12 : 0.12, 0.15, 0.06]}>
+                  <boxGeometry args={[0.024, 3.0, 0.05]} />
+                  <meshBasicMaterial color="#68a8ff" />
                 </mesh>
               </group>
             ))}
           </group>
         ))}
 
-        {[-2.0, 2.0].map((x, idx) => (
-          <group key={`pylon-${x}`} position={[x, -0.2, -3.4 - idx * 2.4]}>
-            <mesh>
-              <boxGeometry args={[0.16, 2.4, 0.36]} />
-              <meshStandardMaterial color="#272c3a" metalness={0.7} roughness={0.36} />
-            </mesh>
-            <mesh position={[x > 0 ? -0.085 : 0.085, 0.2, 0]}>
-              <boxGeometry args={[0.018, 1.5, 0.05]} />
-              <meshBasicMaterial color="#f5d578" />
-            </mesh>
-          </group>
-        ))}
+        {/* Architectural energy fin pylons aligned cleanly with stadium arches */}
+        {[-3.0, -6.5, -10.0, -13.5, -17.0, -20.5].map((z) =>
+          [-3.05, 3.05].map((x) => (
+            <group key={`pylon-${z}-${x}`} position={[x, -0.15, z]}>
+              <mesh>
+                <boxGeometry args={[0.16, 2.5, 0.34]} />
+                <meshStandardMaterial color="#272e3e" metalness={0.72} roughness={0.34} />
+              </mesh>
+              <mesh position={[x > 0 ? -0.085 : 0.085, 0.2, 0]}>
+                <boxGeometry args={[0.02, 1.65, 0.05]} />
+                <meshBasicMaterial color="#f5d578" />
+              </mesh>
+            </group>
+          ))
+        )}
 
-        {/* Spatial tunnel particle motes for 3D depth parallax */}
+        {/* Branch & Department Festival Logo Plaques mounted along both Left & Right Arena Side Walls */}
+        {departments.slice(0, 10).map((dept, idx) => {
+          const isLeft = idx % 2 === 0;
+          const bayIndex = Math.floor(idx / 2);
+          const bayZ = -4.75 - bayIndex * 3.5;
+          return (
+            <DepartmentWallPlaque
+              key={dept.id}
+              department={dept}
+              index={idx}
+              position={[isLeft ? -3.68 : 3.68, -0.22, bayZ]}
+              rotationY={isLeft ? Math.PI / 2 : -Math.PI / 2}
+            />
+          );
+        })}
+
+        {/* Spatial tunnel star & bokeh field across full 28m depth */}
         <points geometry={spatialPoints}>
           <pointsMaterial
-            color="#a9cbff"
-            size={0.045}
+            color="#b3d1ff"
+            size={0.05}
             transparent
             opacity={0.72}
             sizeAttenuation
@@ -782,6 +1092,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   isVisible,
   isTabHidden,
   isMobile,
+  departments = [],
   onModelReady,
   onModelError,
 }) => {
@@ -798,7 +1109,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
     <CanvasErrorBoundary onError={onModelError}>
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [0, 0, 3.2], fov: isMobile ? 44 : 36, near: 0.1, far: 45 }}
+        camera={{ position: [0, 0, 3.2], fov: isMobile ? 44 : 36, near: 0.1, far: 75 }}
         frameloop={frameloop}
         gl={{ antialias: true, powerPreference: 'default', alpha: true }}
         onCreated={({ gl, invalidate }) => {
@@ -820,7 +1131,11 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
         style={{ width: '100%', height: '100%', display: 'block' }}
       >
         <SceneWakeup isVisible={isVisible} isTabHidden={isTabHidden} />
-        <ChoreographedWorld scrollProgressRef={scrollProgressRef} isMobile={isMobile} />
+        <ChoreographedWorld
+          scrollProgressRef={scrollProgressRef}
+          isMobile={isMobile}
+          departments={departments}
+        />
         <Suspense fallback={null}>
           <StridesLogoModel
             scrollProgressRef={scrollProgressRef}

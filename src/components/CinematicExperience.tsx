@@ -410,6 +410,7 @@ export const CinematicExperience: React.FC = () => {
                   isVisible={isVisible}
                   isTabHidden={isTabHidden}
                   isMobile={isMobile}
+                  departments={publishedDepartments}
                   onModelReady={() => setModelReady(true)}
                   onModelError={() => {
                     setModelReady(false);
