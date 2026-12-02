@@ -23,6 +23,7 @@ import type {
   MediaItem,
 } from '../types/festival';
 import { isValidHexColor, isValidHttpUrl, parseVideoUrl } from '../lib/validators';
+import { isCloudinaryConfigured } from '../lib/cloudinary';
 import './AdminPage.css';
 
 type AdminTab = 'departments' | 'festival' | 'media' | 'announcements' | 'contacts';
@@ -205,7 +206,10 @@ export const AdminPage: React.FC = () => {
     } else if (editingDept) {
       setEditingDept({ ...editingDept, [field]: res.url });
     }
-    setStatusMsg({ type: 'ok', text: 'Image uploaded.' });
+    setStatusMsg({
+      type: 'ok',
+      text: isCloudinaryConfigured ? 'Uploaded to Cloudinary CDN.' : 'Media uploaded.',
+    });
   };
 
   const handleMoveDept = async (index: number, dir: -1 | 1) => {
@@ -942,7 +946,11 @@ export const AdminPage: React.FC = () => {
 
                   <div className="admin-field">
                     <label htmlFor="media-url">
-                      {newMedia.media_type === 'image' ? 'Image URL or Upload *' : 'Video URL *'}
+                      {newMedia.media_type === 'image'
+                        ? 'Image URL or Upload *'
+                        : isCloudinaryConfigured
+                        ? 'Video URL or Upload *'
+                        : 'Video URL *'}
                     </label>
                     <div className="admin-upload-row">
                       <input
@@ -952,13 +960,13 @@ export const AdminPage: React.FC = () => {
                         placeholder="https://..."
                         required
                       />
-                      {newMedia.media_type === 'image' && (
+                      {(newMedia.media_type === 'image' || isCloudinaryConfigured) && (
                         <label className="btn-ghost admin-upload-btn">
                           <Upload size={14} aria-hidden="true" />
                           <span>Upload</span>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept={newMedia.media_type === 'image' ? 'image/*' : 'video/*'}
                             className="sr-only"
                             onChange={(e) => {
                               const f = e.target.files?.[0];

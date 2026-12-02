@@ -8,6 +8,7 @@ import {
   SEED_MEDIA,
 } from '../data/seed';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isCloudinaryConfigured, uploadToCloudinary } from '../lib/cloudinary';
 
 const DEMO_STORAGE_KEYS = {
   info: 'strides_2k27_demo_info',
@@ -441,8 +442,29 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       folder: string,
       onProgress?: (pct: number) => void
     ): Promise<{ url: string | null; error: string | null }> => {
-      if (!file.type.startsWith('image/')) {
-        return { url: null, error: 'Only image files (PNG, JPG, WebP, SVG) are supported for upload.' };
+      const isImage = file.type.startsWith('image/');
+      const isVideo = file.type.startsWith('video/');
+
+      if (isCloudinaryConfigured) {
+        if (!isImage && !isVideo) {
+          return { url: null, error: 'Only image or video files are supported for Cloudinary upload.' };
+        }
+        const maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+        if (file.size > maxBytes) {
+          return {
+            url: null,
+            error: isVideo ? 'Video must be 50 MB or smaller.' : 'Image must be 10 MB or smaller.',
+          };
+        }
+        onProgress?.(15);
+        return uploadToCloudinary(file, folder, onProgress);
+      }
+
+      if (!isImage) {
+        return {
+          url: null,
+          error: 'Only image files (PNG, JPG, WebP, SVG) are supported without Cloudinary configured.',
+        };
       }
       if (file.size > 5 * 1024 * 1024) {
         return { url: null, error: 'Image must be 5 MB or smaller.' };
