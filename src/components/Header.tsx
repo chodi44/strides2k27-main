@@ -89,23 +89,6 @@ export const Header: React.FC = () => {
           </span>
         </Link>
 
-        <nav className="nav-links" aria-label="Primary navigation">
-          <a
-            href="/#experience"
-            className="nav-link"
-            onClick={(e) => handleNavClick(e, '#experience')}
-          >
-            Experience
-          </a>
-          <a
-            href="/#about"
-            className="nav-link"
-            onClick={(e) => handleNavClick(e, '#about')}
-          >
-            About
-          </a>
-        </nav>
-
         <div className="header-actions">
           <a
             href="/#departments"
