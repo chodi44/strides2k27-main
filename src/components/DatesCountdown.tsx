@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Calendar, CalendarPlus, Clock, ExternalLink, MapPin, Navigation } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
 import { isValidHttpUrl } from '../lib/validators';
+import './DatesCountdown.css';
 
 interface CountdownParts {
   expired: boolean;
@@ -75,148 +76,97 @@ export const DatesCountdown: React.FC = () => {
   return (
     <section
       id="dates"
-      className="section-pad"
+      className="dates-section section-pad"
       aria-labelledby="dates-heading"
-      style={{
-        background: 'radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.08), transparent 60%), var(--bg-obsidian)',
-        borderTop: '1px solid rgba(212, 175, 55, 0.14)',
-      }}
     >
-      <div className="container">
-        <p className="section-eyebrow">Schedule &amp; Venue</p>
-        <h2 id="dates-heading" className="section-title">
-          Dates, Inauguration &amp; Location
-        </h2>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '1.25rem',
-            marginTop: '2.25rem',
-          }}
-        >
-          <div
-            style={{
-              background: 'var(--bg-elevated)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '14px',
-              padding: '1.75rem',
-            }}
-          >
-            <Calendar size={22} color="#e0912a" aria-hidden="true" />
-            <h3
-              style={{
-                fontFamily: 'var(--font-heading)',
-                fontSize: '0.85rem',
-                letterSpacing: '0.14em',
-                textTransform: 'uppercase',
-                color: 'var(--ivory-dim)',
-                margin: '1rem 0 0.4rem',
-              }}
-            >
-              Festival Dates
-            </h3>
-            <p style={{ fontSize: '1.35rem', fontWeight: 600, margin: 0, color: 'var(--ivory)' }}>
-              {festivalInfo.dates_label}
-            </p>
+      <div className="container dates-container">
+        <div className="dates-header">
+          <div>
+            <p className="section-eyebrow">Schedule &amp; Venue</p>
+            <h2 id="dates-heading" className="section-title" style={{ marginBottom: 0 }}>
+              Dates, Inauguration &amp; Location
+            </h2>
           </div>
 
-          <div
-            style={{
-              background: 'var(--bg-elevated)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '14px',
-              padding: '1.75rem',
-            }}
-          >
-            <Clock size={22} color="#e0912a" aria-hidden="true" />
-            <h3
-              style={{
-                fontFamily: 'var(--font-heading)',
-                fontSize: '0.85rem',
-                letterSpacing: '0.14em',
-                textTransform: 'uppercase',
-                color: 'var(--ivory-dim)',
-                margin: '1rem 0 0.4rem',
-              }}
-            >
-              Planned Inauguration
-            </h3>
-            <p style={{ fontSize: '1.15rem', fontWeight: 600, margin: '0 0 0.85rem', color: 'var(--ivory)' }}>
-              8 January 2027, 9:00 AM IST
-            </p>
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={handleDownloadIcs}
-              style={{ padding: '0.5rem 1rem', fontSize: '0.8rem' }}
-            >
-              <CalendarPlus size={15} aria-hidden="true" />
-              <span>Add to Calendar</span>
-            </button>
+          <div className="dates-header__pill">
+            <span className="dates-live-dot" aria-hidden="true" />
+            <span>Two Days · Pragati University Campus</span>
           </div>
+        </div>
 
-          <div
-            style={{
-              background: 'var(--bg-elevated)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '14px',
-              padding: '1.75rem',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: '0.85rem',
-            }}
-          >
+        <div className="dates-cards-grid">
+          <article className="dossier-card">
             <div>
-              <MapPin size={22} color="#e0912a" aria-hidden="true" />
-              <h3
-                style={{
-                  fontFamily: 'var(--font-heading)',
-                  fontSize: '0.85rem',
-                  letterSpacing: '0.14em',
-                  textTransform: 'uppercase',
-                  color: 'var(--ivory-dim)',
-                  margin: '1rem 0 0.4rem',
-                }}
+              <div className="dossier-card__top">
+                <span className="dossier-card__icon-box" aria-hidden="true">
+                  <Calendar size={20} />
+                </span>
+                <span className="dossier-card__code">01 · Schedule</span>
+              </div>
+              <h3 className="dossier-card__label">Festival Dates</h3>
+              <p className="dossier-card__value">{festivalInfo.dates_label}</p>
+              <p className="dossier-card__sub">
+                Full-day technical symposia, hackathons, exhibitions, and department showcases.
+              </p>
+            </div>
+            <div className="dossier-card__footer">
+              <span className="dossier-card__tag">Official Dates</span>
+            </div>
+          </article>
+
+          <article className="dossier-card">
+            <div>
+              <div className="dossier-card__top">
+                <span className="dossier-card__icon-box" aria-hidden="true">
+                  <Clock size={20} />
+                </span>
+                <span className="dossier-card__code">02 · Ceremony</span>
+              </div>
+              <h3 className="dossier-card__label">Planned Inauguration</h3>
+              <p className="dossier-card__value">8 January 2027</p>
+              <p className="dossier-card__sub">Commences 9:00 AM IST · Main Auditorium</p>
+            </div>
+            <div className="dossier-card__footer">
+              <button
+                type="button"
+                className="btn-ghost dossier-action-btn"
+                onClick={handleDownloadIcs}
               >
-                Getting to Campus
-              </h3>
-              <p style={{ fontSize: '1.02rem', fontWeight: 500, margin: 0, color: 'var(--ivory)' }}>
+                <CalendarPlus size={15} aria-hidden="true" />
+                <span>Add to Calendar</span>
+              </button>
+            </div>
+          </article>
+
+          <article className="dossier-card">
+            <div>
+              <div className="dossier-card__top">
+                <span className="dossier-card__icon-box" aria-hidden="true">
+                  <MapPin size={20} />
+                </span>
+                <span className="dossier-card__code">03 · Venue</span>
+              </div>
+              <h3 className="dossier-card__label">Getting to Campus</h3>
+              <p className="dossier-card__value dossier-card__value--address">
                 {festivalInfo.university_name}, {festivalInfo.location}
               </p>
               {festivalInfo.entrance_parking_notes?.trim() ? (
-                <p
-                  style={{
-                    fontSize: '0.88rem',
-                    lineHeight: 1.5,
-                    color: 'var(--ivory-muted)',
-                    margin: '0.65rem 0 0',
-                  }}
-                >
+                <p className="dossier-card__sub">
                   <Navigation
                     size={13}
                     aria-hidden="true"
-                    style={{ verticalAlign: '-2px', marginRight: '0.35rem', color: '#e0912a' }}
+                    style={{ verticalAlign: '-2px', marginRight: '0.35rem', color: 'var(--gold-bright)' }}
                   />
                   {festivalInfo.entrance_parking_notes.trim()}
                 </p>
               ) : (
-                <p
-                  style={{
-                    fontSize: '0.84rem',
-                    lineHeight: 1.45,
-                    color: 'var(--ivory-dim)',
-                    margin: '0.55rem 0 0',
-                  }}
-                >
+                <p className="dossier-card__sub">
                   Gate entry &amp; parking instructions will appear here once confirmed by organisers.
                 </p>
               )}
             </div>
 
-            <div>
+            <div className="dossier-card__footer">
               <a
                 href={
                   isValidHttpUrl(festivalInfo.maps_url)
@@ -228,8 +178,7 @@ export const DatesCountdown: React.FC = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Opens in a new window"
-                className="btn-ghost"
-                style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', display: 'inline-flex' }}
+                className="btn-ghost dossier-action-btn"
               >
                 <MapPin size={14} aria-hidden="true" />
                 <span>Open in Maps</span>
@@ -237,20 +186,15 @@ export const DatesCountdown: React.FC = () => {
                 <ExternalLink size={13} aria-hidden="true" />
               </a>
             </div>
-          </div>
+          </article>
         </div>
 
-        <div
-          aria-live="polite"
-          style={{
-            marginTop: '2rem',
-            background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.08), rgba(13, 13, 18, 0.95))',
-            border: '1px solid var(--border-strong)',
-            borderRadius: '16px',
-            padding: 'clamp(1.5rem, 3vw, 2.5rem)',
-            textAlign: 'center',
-          }}
-        >
+        <div aria-live="polite" className="chronometer-panel">
+          <span className="chronometer-corner chronometer-corner--tl" aria-hidden="true" />
+          <span className="chronometer-corner chronometer-corner--tr" aria-hidden="true" />
+          <span className="chronometer-corner chronometer-corner--bl" aria-hidden="true" />
+          <span className="chronometer-corner chronometer-corner--br" aria-hidden="true" />
+
           {countdown.expired ? (
             <div>
               <p
@@ -269,65 +213,20 @@ export const DatesCountdown: React.FC = () => {
             </div>
           ) : (
             <div>
-              <p
-                style={{
-                  fontFamily: 'var(--font-heading)',
-                  fontSize: '0.82rem',
-                  letterSpacing: '0.2em',
-                  textTransform: 'uppercase',
-                  color: 'var(--amber-accent)',
-                  margin: '0 0 1.25rem',
-                }}
-              >
-                Countdown to Inauguration (IST)
+              <p className="chronometer-eyebrow">
+                <span className="dates-live-dot" aria-hidden="true" />
+                <span>Countdown to Inauguration (IST)</span>
               </p>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(4, minmax(64px, 140px))',
-                  justifyContent: 'center',
-                  gap: 'clamp(0.6rem, 2vw, 1.5rem)',
-                }}
-              >
+              <div className="chronometer-grid">
                 {[
                   { label: 'Days', value: String(countdown.days) },
                   { label: 'Hours', value: pad2(countdown.hours) },
                   { label: 'Minutes', value: pad2(countdown.minutes) },
                   { label: 'Seconds', value: pad2(countdown.seconds) },
                 ].map((unit) => (
-                  <div
-                    key={unit.label}
-                    style={{
-                      background: 'rgba(25, 27, 32, 0.9)',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
-                      borderRadius: '12px',
-                      padding: '1rem 0.5rem',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-display)',
-                        fontSize: 'clamp(1.75rem, 4vw, 2.9rem)',
-                        fontWeight: 700,
-                        color: 'var(--gold-bright)',
-                        lineHeight: 1.05,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {unit.value}
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-heading)',
-                        fontSize: '0.75rem',
-                        letterSpacing: '0.14em',
-                        textTransform: 'uppercase',
-                        color: 'var(--ivory-dim)',
-                        marginTop: '0.4rem',
-                      }}
-                    >
-                      {unit.label}
-                    </div>
+                  <div key={unit.label} className="chronometer-tile">
+                    <div className="chronometer-digit">{unit.value}</div>
+                    <div className="chronometer-unit">{unit.label}</div>
                   </div>
                 ))}
               </div>

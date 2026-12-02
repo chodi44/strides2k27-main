@@ -49,12 +49,12 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
           <div className="dept-card__placeholder" aria-hidden="true">
             <div className="dept-card__placeholder-grid" />
             <DepartmentArtwork id={department.id} accent={accent} />
-            <span className="dept-card__placeholder-index">
-              {String(index + 1).padStart(2, '0')}
-            </span>
           </div>
         )}
         <div className="dept-card__cover-scrim" aria-hidden="true" />
+        <span className="dept-card__index-chip" aria-hidden="true">
+          {String(index + 1).padStart(2, '0')}
+        </span>
 
         {department.logo_url && (
           <div className="dept-card__logo-wrap">
@@ -71,6 +71,7 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
 
       <div className="dept-card__body">
         <div className="dept-card__meta">
+          <span className="dept-card__dot" aria-hidden="true" />
           <span className="dept-card__badge">Department Festival</span>
         </div>
         <h3 className="dept-card__title">{department.festival_name}</h3>

@@ -41,14 +41,7 @@
 }
 
 /* Living Hero Background (behind logo only) */
-.exp-living-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  will-change: opacity;
-}
+/* Base styles defined together with background gradient below */
 
 .exp-blueprint-grid {
   position: absolute;
@@ -80,16 +73,76 @@
   height: 160vmax;
   margin-left: -80vmax;
   margin-top: -80vmax;
-  opacity: 0.15;
+  opacity: 0.22;
   background: repeating-conic-gradient(
     from 0deg,
-    rgba(242, 208, 107, 0.55) 0deg 10deg,
+    rgba(242, 208, 107, 0.62) 0deg 10deg,
     transparent 10deg 30deg
   );
-  mask-image: radial-gradient(circle at 50% 50%, black 8%, transparent 55%);
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, black 8%, transparent 55%);
+  mask-image: radial-gradient(circle at 50% 50%, black 10%, transparent 58%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, black 10%, transparent 58%);
   animation: raysSpin 48s linear infinite;
   will-change: transform;
+}
+
+.exp-living-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(212, 160, 48, 0.16) 0%,
+    rgba(22, 28, 44, 0.55) 44%,
+    #0e1118 85%
+  );
+  will-change: opacity;
+}
+
+/* Different Atmospheric Sky / Horizon Backdrop for Running Corridor Scroll */
+.exp-corridor-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 68% 46% at 50% 48%, rgba(242, 188, 72, 0.22) 0%, rgba(242, 188, 72, 0.05) 42%, transparent 72%),
+    radial-gradient(ellipse 90% 60% at 22% 18%, rgba(44, 96, 204, 0.24) 0%, transparent 62%),
+    radial-gradient(ellipse 85% 55% at 82% 24%, rgba(28, 138, 178, 0.18) 0%, transparent 60%),
+    linear-gradient(180deg, #0b1428 0%, #121c33 44%, #181a24 68%, #0d0f15 100%);
+  will-change: opacity;
+}
+
+.exp-corridor-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.32;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(132, 178, 255, 0.28) 1px, transparent 0),
+    linear-gradient(125deg, transparent 36%, rgba(242, 208, 107, 0.06) 50%, transparent 64%);
+  background-size: 32px 32px, 100% 100%;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.4) 55%, transparent 82%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.4) 55%, transparent 82%);
+}
+
+.exp-corridor-horizon {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(76vw, 960px);
+  height: 220px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 224, 145, 0.28) 0%,
+    rgba(96, 152, 255, 0.12) 45%,
+    transparent 74%
+  );
+  filter: blur(22px);
 }
 
 @keyframes raysSpin {

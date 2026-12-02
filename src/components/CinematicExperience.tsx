@@ -90,6 +90,7 @@ export const CinematicExperience: React.FC = () => {
   const portalFadeOutRef = useRef<HTMLDivElement | null>(null);
   const deptPreviewRef = useRef<HTMLDivElement | null>(null);
   const livingBgRef = useRef<HTMLDivElement | null>(null);
+  const corridorBgRef = useRef<HTMLDivElement | null>(null);
   const fallbackLayerRef = useRef<HTMLDivElement | null>(null);
   const emberCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -97,7 +98,12 @@ export const CinematicExperience: React.FC = () => {
     scrollProgressRef.current = p;
 
     if (livingBgRef.current) {
-      livingBgRef.current.style.opacity = String(1 - smoothstep(0.06, 0.18, p));
+      livingBgRef.current.style.opacity = String(1 - smoothstep(0.04, 0.14, p));
+    }
+    if (corridorBgRef.current) {
+      const corridorIn = smoothstep(0.08, 0.17, p);
+      const corridorOut = 1 - smoothstep(0.92, 0.995, p);
+      corridorBgRef.current.style.opacity = String(corridorIn * corridorOut);
     }
 
     // In 2D fallback mode (non-GPU/error), fade static hero logo smoothly on scroll; keep hidden once 3D first frame renders
@@ -375,6 +381,14 @@ export const CinematicExperience: React.FC = () => {
           <div className="exp-amber-rays" />
           {!reducedMotion && <canvas ref={emberCanvasRef} className="exp-ember-canvas" />}
         </div>
+
+        {/* Distinct Atmospheric Cyber-Horizon Backdrop during Corridor Running Scroll */}
+        {!reducedMotion && (
+          <div ref={corridorBgRef} className="exp-corridor-bg" aria-hidden="true">
+            <div className="exp-corridor-grid" />
+            <div className="exp-corridor-horizon" />
+          </div>
+        )}
 
         {/* Full 100svh 3D Stage */}
         <div className="exp-stage-visual">

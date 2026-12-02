@@ -48,10 +48,11 @@ const StridesLogoModel: React.FC<{
         mesh.receiveShadow = false;
         if (mesh.material) {
           const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-          // Preserve Meshy's rich orange-gold & royal-blue baseColor saturation while keeping subtle bevel speculars
-          mat.metalness = 0.34;
-          mat.roughness = 0.42;
-          mat.envMapIntensity = 0.85;
+          // Rich luminous amber-gold & royal-blue speculars matching the bright hero aesthetic; immune to scene fog
+          mat.metalness = 0.38;
+          mat.roughness = 0.34;
+          mat.envMapIntensity = 1.05;
+          mat.fog = false;
           mat.emissive = new THREE.Color('#000000');
           mat.emissiveIntensity = 0;
           mat.needsUpdate = true;
@@ -135,18 +136,19 @@ const StridesLogoModel: React.FC<{
     const p = scrollProgressRef.current;
     const t = state.clock.elapsedTime;
 
-    const fadeT = THREE.MathUtils.smoothstep(p, 0.05, 0.18);
+    // Shrink inward and fade out cleanly in place BEFORE camera moves down into the corridor (p = 0.025 -> 0.11)
+    const fadeT = THREE.MathUtils.smoothstep(p, 0.025, 0.11);
     const heroFade = 1 - fadeT;
-    const baseLift = (isMobile ? 0.22 : 0.10) + fadeT * 0.16;
-    const idleY = baseLift + Math.sin(t * 1.1) * 0.01 * Math.max(0, 1 - p * 5);
+    const baseLift = (isMobile ? 0.22 : 0.10) - fadeT * 0.04;
+    const idleY = baseLift + Math.sin(t * 1.1) * 0.01 * Math.max(0, 1 - p * 8);
     const px = isMobile
       ? 0
-      : THREE.MathUtils.clamp(pointerRef.current.x * 0.055, -0.055, 0.055) * Math.max(0, 1 - p * 5);
+      : THREE.MathUtils.clamp(pointerRef.current.x * 0.055, -0.055, 0.055) * Math.max(0, 1 - p * 8);
     const py = isMobile
       ? 0
-      : THREE.MathUtils.clamp(-pointerRef.current.y * 0.035, -0.035, 0.035) * Math.max(0, 1 - p * 5);
+      : THREE.MathUtils.clamp(-pointerRef.current.y * 0.035, -0.035, 0.035) * Math.max(0, 1 - p * 8);
 
-    const shrink = 1 - THREE.MathUtils.smoothstep(p, 0.02, 0.18) * 0.28;
+    const shrink = 1 - fadeT * 0.4;
     group.visible = heroFade > 0.01;
     group.scale.setScalar(fitScale * shrink);
 
@@ -251,19 +253,21 @@ const RunnerGLBModel: React.FC<{
   );
 };
 
-// Camera path: Opening Hero -> Corridor Glide -> Runner Follow -> Gate Approach -> Portal Pass-Through
+// Camera path: Hero Hold -> Corridor Glide -> Runner Follow -> Gate Approach -> Portal Pass-Through
 const CAM_POS_WAYPOINTS = [
-  new THREE.Vector3(0, 0.0, 3.2),        // 01 Hero: full centered logo
-  new THREE.Vector3(0.32, -0.12, 0.65),  // 02 Transition forward into corridor as hero fades
-  new THREE.Vector3(1.15, -0.42, -2.9),  // 03 Runner side-quarter follow
-  new THREE.Vector3(-1.05, -0.38, -6.1), // 04 Runner opposite-side follow
-  new THREE.Vector3(0, -0.15, -7.8),     // 05 Gate Approach (outside z=-10.6 gate)
-  new THREE.Vector3(0, -0.15, -12.2),    // 06 Pass through open doorway
+  new THREE.Vector3(0, 0.0, 3.2),        // 01 (p=0.00): Hero centered
+  new THREE.Vector3(0, 0.0, 2.55),       // 02 (p=0.12): Gentle frontal pull-in while logo shrinks & fades out
+  new THREE.Vector3(0.42, -0.18, -0.4),  // 03 (p=0.24): Glide into corridor after logo is invisible
+  new THREE.Vector3(1.15, -0.42, -2.9),  // 04 (p=0.50): Runner right-quarter follow
+  new THREE.Vector3(-1.05, -0.38, -6.1), // 05 (p=0.72): Runner left-quarter follow
+  new THREE.Vector3(0, -0.15, -7.8),     // 06 (p=0.85): Gate approach (outside z=-10.6 gate)
+  new THREE.Vector3(0, -0.15, -12.2),    // 07 (p=1.00): Pass through open doorway
 ];
 
 const CAM_LOOK_WAYPOINTS = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, -0.5, -2.8),
+  new THREE.Vector3(0, 0.0, 0),
+  new THREE.Vector3(0, -0.5, -3.2),
   new THREE.Vector3(0, -0.68, -4.6),
   new THREE.Vector3(0, -0.62, -7.6),
   new THREE.Vector3(0, -0.1, -11.5),
@@ -271,10 +275,13 @@ const CAM_LOOK_WAYPOINTS = [
 ];
 
 function mapScrollToCamT(p: number): number {
-  if (p <= 0.12) return (p / 0.12) * 0.12;
-  if (p <= 0.74) return 0.12 + ((p - 0.12) / 0.62) * 0.66;
-  if (p <= 0.85) return 0.78 + ((p - 0.74) / 0.11) * 0.04;
-  return 0.82 + ((p - 0.85) / 0.15) * 0.18;
+  const s = 1 / 6;
+  if (p <= 0.12) return (p / 0.12) * s;
+  if (p <= 0.24) return s + ((p - 0.12) / 0.12) * s;
+  if (p <= 0.50) return 2 * s + ((p - 0.24) / 0.26) * s;
+  if (p <= 0.72) return 3 * s + ((p - 0.50) / 0.22) * s;
+  if (p <= 0.85) return 4 * s + ((p - 0.72) / 0.13) * s;
+  return 5 * s + ((p - 0.85) / 0.15) * s;
 }
 
 function easeInOutCubic(x: number): number {
@@ -313,7 +320,7 @@ const MechanicalGate3D: React.FC<{
     }
   });
 
-  const brushedTex = useMemo(() => {
+  const { brushedTex, portalGlowTex, rayGlowTex } = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 128;
@@ -327,12 +334,59 @@ const MechanicalGate3D: React.FC<{
         ctx.fillRect(0, y, 128, 1);
       }
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 3);
-    return tex;
+    const brushed = new THREE.CanvasTexture(c);
+    brushed.wrapS = THREE.RepeatWrapping;
+    brushed.wrapT = THREE.RepeatWrapping;
+    brushed.repeat.set(3, 3);
+
+    const pc = document.createElement('canvas');
+    pc.width = 256;
+    pc.height = 256;
+    const pctx = pc.getContext('2d');
+    if (pctx) {
+      const grad = pctx.createRadialGradient(128, 128, 8, 128, 128, 126);
+      grad.addColorStop(0, 'rgba(255, 250, 224, 1)');
+      grad.addColorStop(0.35, 'rgba(255, 228, 152, 0.72)');
+      grad.addColorStop(0.7, 'rgba(242, 190, 82, 0.22)');
+      grad.addColorStop(1, 'rgba(242, 190, 82, 0)');
+      pctx.fillStyle = grad;
+      pctx.fillRect(0, 0, 256, 256);
+    }
+    const portalTex = new THREE.CanvasTexture(pc);
+
+    const rc = document.createElement('canvas');
+    rc.width = 128;
+    rc.height = 256;
+    const rctx = rc.getContext('2d');
+    if (rctx) {
+      const horiz = rctx.createLinearGradient(0, 0, 128, 0);
+      horiz.addColorStop(0, 'rgba(255, 236, 176, 0)');
+      horiz.addColorStop(0.5, 'rgba(255, 236, 176, 0.9)');
+      horiz.addColorStop(1, 'rgba(255, 236, 176, 0)');
+      rctx.fillStyle = horiz;
+      rctx.fillRect(0, 0, 128, 256);
+
+      rctx.globalCompositeOperation = 'destination-in';
+      const vert = rctx.createLinearGradient(0, 0, 0, 256);
+      vert.addColorStop(0, 'rgba(255,255,255,0)');
+      vert.addColorStop(0.35, 'rgba(255,255,255,1)');
+      vert.addColorStop(0.85, 'rgba(255,255,255,0.45)');
+      vert.addColorStop(1, 'rgba(255,255,255,0)');
+      rctx.fillStyle = vert;
+      rctx.fillRect(0, 0, 128, 256);
+    }
+    const rayTex = new THREE.CanvasTexture(rc);
+
+    return { brushedTex: brushed, portalGlowTex: portalTex, rayGlowTex: rayTex };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      brushedTex.dispose();
+      portalGlowTex.dispose();
+      rayGlowTex.dispose();
+    };
+  }, [brushedTex, portalGlowTex, rayGlowTex]);
 
   const frameMatProps = { color: '#2b2f3a', metalness: 0.76, roughness: 0.36, bumpMap: brushedTex, bumpScale: 0.015 };
   const doorMatProps = { color: '#232630', metalness: 0.82, roughness: 0.32, bumpMap: brushedTex, bumpScale: 0.018 };
@@ -342,13 +396,14 @@ const MechanicalGate3D: React.FC<{
   return (
     <group position={[0, 0.15, -10.6]}>
       {/* Threshold contact shadow */}
-      <mesh position={[0, -1.48, 0.25]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, -1.49, 0.25]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[5.5, 1.4]} />
-        <meshBasicMaterial color="#0b0c10" transparent opacity={0.38} />
+        <meshBasicMaterial color="#0b0c10" transparent opacity={0.38} depthWrite={false} />
       </mesh>
-      <mesh position={[0, -1.49, -1.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[14, 18]} />
-        <meshStandardMaterial color="#20232b" metalness={0.35} roughness={0.52} />
+      {/* Portal chamber floor positioned below the main track floor (-1.35w) to prevent z-occlusion */}
+      <mesh position={[0, -1.53, -3.0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[14, 14]} />
+        <meshStandardMaterial color="#1a1f2e" metalness={0.35} roughness={0.52} />
       </mesh>
 
       {[-2.35, 2.35].map((x) => (
@@ -422,18 +477,24 @@ const MechanicalGate3D: React.FC<{
         </mesh>
       </group>
 
-      {/* Bright warm portal light core + additive light rays behind the mechanical doors */}
-      <mesh position={[0, 0.2, -3.2]}>
-        <circleGeometry args={[2.6, 32]} />
-        <meshBasicMaterial color="#fff3cc" transparent opacity={0.92} />
+      {/* Soft radial volumetric portal aura + feathered light rays behind the mechanical doors */}
+      <mesh position={[0, 0.25, -3.2]}>
+        <planeGeometry args={[6.4, 6.4]} />
+        <meshBasicMaterial
+          map={portalGlowTex}
+          transparent
+          opacity={0.95}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
       </mesh>
       {[-0.45, -0.18, 0.18, 0.45].map((rot, idx) => (
         <mesh key={`ray-${idx}`} position={[rot * 1.4, 0.35, -2.4]} rotation={[0, 0, rot]}>
-          <planeGeometry args={[0.55, 4.4]} />
+          <planeGeometry args={[0.95, 4.8]} />
           <meshBasicMaterial
-            color="#ffe9a6"
+            map={rayGlowTex}
             transparent
-            opacity={0.22}
+            opacity={0.28}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
           />
@@ -463,10 +524,69 @@ const ChoreographedWorld: React.FC<{
   scrollProgressRef: React.MutableRefObject<number>;
 }> = ({ scrollProgressRef }) => {
   const worldGroupRef = useRef<THREE.Group>(null);
+  const fogRef = useRef<THREE.Fog>(null);
   const { camera } = useThree();
   const desiredPos = useMemo(() => new THREE.Vector3(), []);
   const desiredLook = useMemo(() => new THREE.Vector3(), []);
   const currentLook = useMemo(() => new THREE.Vector3(0, 0, 0), []);
+
+  const trackTexture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#141a29';
+      ctx.fillRect(0, 0, 256, 256);
+      // Crisp cyber-blueprint grid ribs along corridor
+      ctx.strokeStyle = 'rgba(116, 178, 255, 0.36)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 256; i += 64) {
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(256, i);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(64, 0);
+      ctx.lineTo(64, 256);
+      ctx.moveTo(192, 0);
+      ctx.lineTo(192, 256);
+      ctx.stroke();
+      // Luminous amber center guide dashes
+      ctx.fillStyle = 'rgba(245, 213, 120, 0.42)';
+      ctx.fillRect(124, 18, 8, 36);
+      ctx.fillRect(124, 146, 8, 36);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 8);
+    return tex;
+  }, []);
+
+  const spatialPoints = useMemo(() => {
+    const count = 110;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      // Pseudo-random deterministic spiral/tunnel starfield around runner path
+      const angle = i * 2.39996;
+      const radius = 2.6 + ((i * 19) % 100) / 36;
+      positions[i * 3] = Math.cos(angle) * radius;
+      positions[i * 3 + 1] = 0.2 + Math.sin(angle) * radius * 0.72;
+      positions[i * 3 + 2] = -1.2 - (i / count) * 12.2;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    return geo;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      trackTexture.dispose();
+      spatialPoints.dispose();
+    };
+  }, [trackTexture, spatialPoints]);
 
   useFrame((_, delta) => {
     const p = scrollProgressRef.current;
@@ -479,48 +599,94 @@ const ChoreographedWorld: React.FC<{
     currentLook.lerp(desiredLook, damp);
     camera.lookAt(currentLook);
 
-    // Keep engineering corridor & gate hidden during Hero opening (p < 0.05), always visible afterward
+    // Reveal corridor & gate smoothly ONLY after hero logo finishes fading out (p >= 0.115)
     if (worldGroupRef.current) {
-      worldGroupRef.current.visible = p >= 0.05;
+      worldGroupRef.current.visible = p >= 0.115;
+    }
+    if (fogRef.current) {
+      const fogReveal = THREE.MathUtils.smoothstep(p, 0.115, 0.26);
+      fogRef.current.near = THREE.MathUtils.lerp(6.5, 11.5, fogReveal);
+      fogRef.current.far = THREE.MathUtils.lerp(17.5, 28.0, fogReveal);
     }
   });
 
   return (
     <>
-      <fog attach="fog" args={['#191b20', 8, 20]} />
+      <fog ref={fogRef} attach="fog" args={['#111829', 11.5, 28]} />
 
-      <hemisphereLight args={['#ffe8b8', '#2a2e38', 0.95]} />
-      <directionalLight position={[0, 1.0, 5.5]} intensity={1.35} color="#ffd58a" />
-      <directionalLight position={[3.5, 2.5, 3.0]} intensity={1.15} color="#ffa738" />
-      <directionalLight position={[-3.5, 1.2, 2.5]} intensity={0.85} color="#9db4d4" />
+      <hemisphereLight args={['#fff8e8', '#3c4354', 1.32]} />
+      <directionalLight position={[0, 1.2, 5.5]} intensity={1.85} color="#fff3d6" />
+      <directionalLight position={[3.5, 2.5, 3.0]} intensity={1.35} color="#ffb94d" />
+      <directionalLight position={[-3.5, 1.2, 2.5]} intensity={1.08} color="#a6c4eb" />
 
-      {/* Engineering Corridor + Articulated Runner + Mechanical Gate (hidden in Hero) */}
+      {/* Engineering Corridor + Gantry Arches + Runner + Mechanical Gate (hidden in Hero) */}
       <group ref={worldGroupRef} visible={false}>
-        {/* Corridor track floor */}
+        {/* Textured Cyber Corridor Track Floor */}
         <mesh position={[0, -1.35, -5.8]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[10, 12]} />
-          <meshStandardMaterial color="#1f222a" metalness={0.3} roughness={0.58} />
+          <planeGeometry args={[10, 14]} />
+          <meshStandardMaterial map={trackTexture} color="#283044" metalness={0.38} roughness={0.48} />
         </mesh>
 
         {[-1.5, 1.5].map((x) => (
           <mesh key={`rail-${x}`} position={[x, -1.32, -5.8]}>
-            <boxGeometry args={[0.03, 0.03, 9.5]} />
-            <meshStandardMaterial color="#d4af37" metalness={0.85} roughness={0.28} />
+            <boxGeometry args={[0.035, 0.035, 10.2]} />
+            <meshStandardMaterial color="#f2c95c" metalness={0.85} roughness={0.24} />
           </mesh>
         ))}
 
+        {/* Overhead illuminated architectural gantry arches for tunnel depth */}
+        {[-2.1, -4.1, -6.1, -8.1, -9.8].map((z) => (
+          <group key={`arch-${z}`} position={[0, 0.2, z]}>
+            {/* Top crossbeam */}
+            <mesh position={[0, 2.05, 0]}>
+              <boxGeometry args={[4.4, 0.14, 0.22]} />
+              <meshStandardMaterial color="#1f2638" metalness={0.72} roughness={0.34} />
+            </mesh>
+            {/* Glowing gold top light strip */}
+            <mesh position={[0, 1.96, 0]}>
+              <boxGeometry args={[2.8, 0.025, 0.06]} />
+              <meshBasicMaterial color="#f5d578" />
+            </mesh>
+            {/* Left & right angled frame columns + cool sapphire light strips */}
+            {[-2.15, 2.15].map((x) => (
+              <group key={`col-${z}-${x}`} position={[x, 0.45, 0]}>
+                <mesh>
+                  <boxGeometry args={[0.16, 3.3, 0.22]} />
+                  <meshStandardMaterial color="#1e2433" metalness={0.74} roughness={0.36} />
+                </mesh>
+                <mesh position={[x > 0 ? -0.09 : 0.09, 0.15, 0.06]}>
+                  <boxGeometry args={[0.02, 2.1, 0.04]} />
+                  <meshBasicMaterial color="#68a6ff" />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        ))}
+
         {[-2.0, 2.0].map((x, idx) => (
-          <group key={`pylon-${x}`} position={[x, -0.2, -3.8 - idx * 2.2]}>
+          <group key={`pylon-${x}`} position={[x, -0.2, -3.4 - idx * 2.4]}>
             <mesh>
               <boxGeometry args={[0.16, 2.4, 0.36]} />
-              <meshStandardMaterial color="#252831" metalness={0.7} roughness={0.38} />
+              <meshStandardMaterial color="#272c3a" metalness={0.7} roughness={0.36} />
             </mesh>
             <mesh position={[x > 0 ? -0.085 : 0.085, 0.2, 0]}>
               <boxGeometry args={[0.018, 1.5, 0.05]} />
-              <meshBasicMaterial color="#f2d06b" />
+              <meshBasicMaterial color="#f5d578" />
             </mesh>
           </group>
         ))}
+
+        {/* Spatial tunnel particle motes for 3D depth parallax */}
+        <points geometry={spatialPoints}>
+          <pointsMaterial
+            color="#a9cbff"
+            size={0.045}
+            transparent
+            opacity={0.72}
+            sizeAttenuation
+            depthWrite={false}
+          />
+        </points>
 
         <RunnerGLBModel scrollProgressRef={scrollProgressRef} />
         <MechanicalGate3D scrollProgressRef={scrollProgressRef} />
@@ -529,35 +695,35 @@ const ChoreographedWorld: React.FC<{
       <Environment resolution={64} frames={1}>
         <mesh scale={30}>
           <sphereGeometry args={[1, 24, 16]} />
-          <meshBasicMaterial side={THREE.BackSide} color="#463e32" />
+          <meshBasicMaterial side={THREE.BackSide} color="#585042" />
         </mesh>
         <Lightformer
           form="rect"
-          intensity={1.35}
-          color="#ffd998"
+          intensity={2.1}
+          color="#fff3d6"
           position={[0, 1.5, 6]}
           scale={[14, 9, 1]}
         />
         <Lightformer
           form="rect"
-          intensity={1.35}
-          color="#ffb347"
+          intensity={1.75}
+          color="#ffc663"
           position={[0, 5, 1]}
           scale={[12, 6, 1]}
           rotation={[Math.PI / 2.4, 0, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={1.15}
-          color="#ff9e2c"
+          intensity={1.45}
+          color="#ffa938"
           position={[-5, 1, 2]}
           scale={[7, 7, 1]}
           rotation={[0, Math.PI / 2.5, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={1.05}
-          color="#c4d3e8"
+          intensity={1.35}
+          color="#cce0fa"
           position={[5, 1, 2]}
           scale={[7, 7, 1]}
           rotation={[0, -Math.PI / 2.5, 0]}
@@ -626,7 +792,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
         gl={{ antialias: true, powerPreference: 'default', alpha: true }}
         onCreated={({ gl, invalidate }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 0.96;
+          gl.toneMappingExposure = 1.04;
           const canvasEl = gl.domElement;
           const onLost = (e: Event) => {
             e.preventDefault();

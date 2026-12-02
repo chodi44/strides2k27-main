@@ -285,30 +285,38 @@ export const DepartmentExplorer: React.FC = () => {
               </div>
             </div>
 
-            <div className="container dept-panorama-nav">
-              <button
-                type="button"
-                className="btn-ghost dept-nav-btn"
-                onClick={() => scrollToPanel(activeIndex - 1)}
-                disabled={activeIndex === 0}
-                aria-label="Previous department"
-              >
-                <ChevronLeft size={18} aria-hidden="true" />
-                <span>Previous</span>
-              </button>
-              <span className="dept-panorama-counter" aria-live="polite">
-                {activeIndex + 1} / {filtered.length}
-              </span>
-              <button
-                type="button"
-                className="btn-ghost dept-nav-btn"
-                onClick={() => scrollToPanel(activeIndex + 1)}
-                disabled={activeIndex >= filtered.length - 1}
-                aria-label="Next department"
-              >
-                <span>Next</span>
-                <ChevronRight size={18} aria-hidden="true" />
-              </button>
+            <div className="container dept-panorama-controls-wrap">
+              <div className="dept-progress-track" aria-hidden="true">
+                <div
+                  className="dept-progress-fill"
+                  style={{ width: `${Math.max(8, Math.round(((activeIndex + 1) / filtered.length) * 100))}%` }}
+                />
+              </div>
+              <div className="dept-panorama-nav">
+                <button
+                  type="button"
+                  className="btn-ghost dept-nav-btn"
+                  onClick={() => scrollToPanel(activeIndex - 1)}
+                  disabled={activeIndex === 0}
+                  aria-label="Previous department"
+                >
+                  <ChevronLeft size={18} aria-hidden="true" />
+                  <span>Previous</span>
+                </button>
+                <span className="dept-panorama-counter" aria-live="polite">
+                  {String(activeIndex + 1).padStart(2, '0')} / {String(filtered.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  className="btn-ghost dept-nav-btn"
+                  onClick={() => scrollToPanel(activeIndex + 1)}
+                  disabled={activeIndex >= filtered.length - 1}
+                  aria-label="Next department"
+                >
+                  <span>Next</span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -1,6 +1,10 @@
 .dept-section {
-  background: linear-gradient(180deg, #191b20 0%, #1d2027 100%);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative;
+  background:
+    radial-gradient(ellipse 70% 45% at 20% 0%, rgba(44, 96, 204, 0.14) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 42% at 85% 20%, rgba(242, 208, 107, 0.08) 0%, transparent 60%),
+    linear-gradient(180deg, #101522 0%, #161923 48%, #13161f 100%);
+  border-top: 1px solid rgba(212, 175, 55, 0.18);
   overflow-x: clip;
 }
 
@@ -186,6 +190,8 @@
   overflow: hidden;
   padding-inline: clamp(1rem, 8vw, 10rem);
   padding-block: 1.5rem;
+  mask-image: linear-gradient(90deg, transparent 0%, black 4%, black 96%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 4%, black 96%, transparent 100%);
 }
 
 .dept-panorama-track {
@@ -195,12 +201,35 @@
   will-change: transform;
 }
 
+.dept-panorama-controls-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.dept-progress-track {
+  width: min(320px, 72vw);
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.dept-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-primary), var(--gold-bright));
+  box-shadow: 0 0 12px rgba(242, 208, 107, 0.6);
+  transition: width 0.25s ease;
+}
+
 .dept-panorama-nav {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1.25rem;
-  margin-top: 1.25rem;
 }
 
 .dept-nav-btn:disabled {
@@ -238,12 +267,25 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #252831 0%, #1e2129 100%);
+  background: linear-gradient(165deg, rgba(35, 42, 60, 0.72) 0%, rgba(20, 23, 32, 0.96) 100%);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 18px;
+  border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.28s ease, box-shadow 0.28s ease, transform 0.28s ease;
+}
+
+.dept-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 4;
+  background: linear-gradient(90deg, transparent 5%, var(--dept-accent, #d4af37) 50%, transparent 95%);
+  opacity: 0.55;
+  transition: opacity 0.28s ease;
 }
 
 .dept-card--panorama {
@@ -253,15 +295,40 @@
 
 .dept-card.is-centered,
 .dept-card:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42), 0 0 34px color-mix(in srgb, var(--dept-accent, #d4af37) 24%, transparent);
+  border-color: color-mix(in srgb, var(--dept-accent, #d4af37) 48%, rgba(255, 255, 255, 0.2));
+  box-shadow:
+    0 24px 52px rgba(0, 0, 0, 0.48),
+    0 0 36px color-mix(in srgb, var(--dept-accent, #d4af37) 26%, transparent);
+}
+
+.dept-card.is-centered::before,
+.dept-card:hover::before {
+  opacity: 1;
 }
 
 .dept-card__cover {
   position: relative;
-  height: 205px;
-  background: #20232b;
+  height: 208px;
+  background: #171b27;
   overflow: hidden;
+}
+
+.dept-card__index-chip {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.9rem;
+  z-index: 3;
+  padding: 0.26rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(12, 16, 26, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid color-mix(in srgb, var(--dept-accent, #d4af37) 45%, rgba(255, 255, 255, 0.16));
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
 }
 
 .dept-card__cover-img,
@@ -360,13 +427,25 @@
 }
 
 .dept-card__meta {
-  margin-bottom: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+
+.dept-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dept-accent, #d4af37);
+  box-shadow: 0 0 8px var(--dept-accent, #d4af37);
+  flex-shrink: 0;
 }
 
 .dept-card__badge {
   font-family: var(--font-heading);
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--amber-accent);
@@ -374,22 +453,24 @@
 
 .dept-card__title {
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--ivory);
   margin: 0 0 0.35rem;
 }
 
 .dept-card__dept {
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   color: var(--ivory-muted);
-  margin: 0 0 1.35rem;
+  margin: 0 0 1.15rem;
   min-height: 2.8em;
 }
 
 .dept-card__actions {
   margin-top: auto;
+  padding-top: 0.95rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .dept-card__cta {
@@ -400,16 +481,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   width: 100%;
   padding: 0.78rem 1rem;
   border-radius: 999px;
-  border: 1px dashed rgba(212, 175, 55, 0.32);
-  background: rgba(212, 175, 55, 0.05);
-  color: var(--ivory-muted);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.08), rgba(255, 255, 255, 0.02));
+  color: var(--gold-bright);
   font-family: var(--font-heading);
-  font-size: 0.85rem;
-  letter-spacing: 0.06em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 

@@ -1,0 +1,343 @@
+.dates-section {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 72% 48% at 50% 0%, rgba(242, 208, 107, 0.11) 0%, transparent 64%),
+    radial-gradient(ellipse 60% 45% at 15% 85%, rgba(64, 122, 232, 0.09) 0%, transparent 62%),
+    linear-gradient(180deg, #111521 0%, #171a23 48%, #151822 100%);
+  border-top: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.dates-section::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.28;
+  background-image: radial-gradient(rgba(242, 208, 107, 0.24) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0%, transparent 75%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0%, transparent 75%);
+}
+
+.dates-container {
+  position: relative;
+  z-index: 1;
+}
+
+.dates-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.dates-header__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(242, 208, 107, 0.08);
+  border: 1px solid rgba(242, 208, 107, 0.28);
+  color: var(--gold-bright);
+  font-family: var(--font-heading);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.dates-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  box-shadow: 0 0 10px rgba(242, 208, 107, 0.85);
+  animation: datesPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes datesPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.dates-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+  gap: 1.35rem;
+  margin-top: 2.25rem;
+}
+
+.dossier-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.75rem;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(35, 42, 60, 0.68) 0%, rgba(22, 25, 34, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+.dossier-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 1.5rem;
+  right: 1.5rem;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(242, 208, 107, 0.72), transparent);
+  opacity: 0.55;
+  transition: opacity 0.28s ease;
+}
+
+.dossier-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(242, 208, 107, 0.42);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.46), 0 0 30px rgba(242, 208, 107, 0.09);
+}
+
+.dossier-card:hover::before {
+  opacity: 1;
+}
+
+.dossier-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dossier-card__icon-box {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(242, 208, 107, 0.16), rgba(224, 145, 42, 0.06));
+  border: 1px solid rgba(242, 208, 107, 0.34);
+  color: var(--gold-bright);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.dossier-card__code {
+  font-family: var(--font-heading);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(242, 208, 107, 0.78);
+}
+
+.dossier-card__label {
+  font-family: var(--font-heading);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ivory-dim);
+  margin: 1rem 0 0.45rem;
+}
+
+.dossier-card__value {
+  font-family: var(--font-display);
+  font-size: clamp(1.22rem, 1.8vw, 1.48rem);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ivory);
+  margin: 0;
+}
+
+.dossier-card__value--address {
+  font-family: var(--font-heading);
+  font-size: 1.04rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.dossier-card__sub {
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ivory-muted);
+  margin: 0.55rem 0 0;
+}
+
+.dossier-card__footer {
+  padding-top: 0.95rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dossier-card__tag {
+  font-family: var(--font-heading);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.dossier-action-btn {
+  padding: 0.56rem 1.05rem;
+  font-size: 0.78rem;
+  border-color: rgba(242, 208, 107, 0.3);
+  background: rgba(242, 208, 107, 0.07);
+}
+
+.dossier-action-btn:hover {
+  border-color: var(--gold-bright);
+  background: rgba(242, 208, 107, 0.16);
+}
+
+/* Precision Chronometer Countdown Stage */
+.chronometer-panel {
+  position: relative;
+  margin-top: 1.85rem;
+  padding: clamp(1.65rem, 3.2vw, 2.65rem);
+  border-radius: 20px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse 64% 80% at 50% 0%, rgba(242, 208, 107, 0.13) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(28, 34, 50, 0.82) 0%, rgba(15, 18, 26, 0.96) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.chronometer-corner {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: rgba(242, 208, 107, 0.55);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.chronometer-corner--tl {
+  top: 12px;
+  left: 12px;
+  border-width: 2px 0 0 2px;
+}
+
+.chronometer-corner--tr {
+  top: 12px;
+  right: 12px;
+  border-width: 2px 2px 0 0;
+}
+
+.chronometer-corner--bl {
+  bottom: 12px;
+  left: 12px;
+  border-width: 0 0 2px 2px;
+}
+
+.chronometer-corner--br {
+  bottom: 12px;
+  right: 12px;
+  border-width: 0 2px 2px 0;
+}
+
+.chronometer-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  margin: 0 0 1.4rem;
+}
+
+.chronometer-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(66px, 152px));
+  justify-content: center;
+  gap: clamp(0.65rem, 2vw, 1.4rem);
+}
+
+.chronometer-tile {
+  position: relative;
+  border-radius: 14px;
+  padding: 1.15rem 0.5rem 0.95rem;
+  background: linear-gradient(180deg, rgba(32, 37, 50, 0.96) 0%, rgba(18, 21, 30, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.chronometer-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(242, 208, 107, 0.45);
+}
+
+/* Split-flap mechanical timepiece divider line */
+.chronometer-tile::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.42);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05);
+  pointer-events: none;
+}
+
+.chronometer-digit {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 4.2vw, 3rem);
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fff4cc 0%, #f2d06b 48%, #d4962a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(242, 208, 107, 0.22));
+}
+
+.chronometer-unit {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-heading);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ivory-dim);
+  margin-top: 0.55rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dates-live-dot {
+    animation: none;
+  }
+  .dossier-card,
+  .chronometer-tile {
+    transition: none;
+  }
+}

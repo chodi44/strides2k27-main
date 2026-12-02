@@ -117,8 +117,8 @@ export const MediaGallery: React.FC = () => {
           )}
         </div>
 
-        <div className="gallery-bento-grid">
-          {filteredMedia.map((item) => {
+        <div className="gallery-bento-grid" data-count={filteredMedia.length}>
+          {filteredMedia.map((item, idx) => {
             const catMeta = item.category ? CATEGORY_LABELS[item.category] : null;
             const parsedVideo = item.media_type === 'video' ? parseVideoUrl(item.url) : null;
 
@@ -188,6 +188,9 @@ export const MediaGallery: React.FC = () => {
                 <figcaption className="gallery-card__caption">
                   <div className="gallery-card__title-row">
                     <h3 className="gallery-card__title">{item.title}</h3>
+                    <span className="gallery-card__num" aria-hidden="true">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
                   </div>
                   {item.caption && <p className="gallery-card__desc">{item.caption}</p>}
                 </figcaption>
