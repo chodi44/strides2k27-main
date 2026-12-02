@@ -155,14 +155,22 @@ select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 10px;
   flex-shrink: 0;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
 .university-logo-plate img {
-  height: 32px;
+  height: 30px;
   width: auto;
   object-fit: contain;
+}
+
+.brand-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(15, 25, 55, 0.22);
+  flex-shrink: 0;
 }
 
 .nav-links {
@@ -254,10 +262,15 @@ select {
 
   .university-logo-plate {
     padding: 4px 10px;
+    gap: 8px;
   }
 
   .university-logo-plate img {
-    height: 27px;
+    height: 23px;
+  }
+
+  .brand-divider {
+    height: 17px;
   }
 
   .nav-links,
@@ -268,6 +281,21 @@ select {
 
   .dock-menu-btn {
     padding: 0.48rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .university-logo-plate {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+
+  .university-logo-plate img {
+    height: 19px;
+  }
+
+  .brand-divider {
+    height: 14px;
   }
 }
 

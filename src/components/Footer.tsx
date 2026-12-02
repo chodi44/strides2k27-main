@@ -25,10 +25,15 @@ export const Footer: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-            <span className="university-logo-plate">
+            <span className="university-logo-plate university-logo-plate--cobranded">
               <img
                 src="/assets/pragati-university-logo.png"
                 alt={`${festivalInfo.university_name} official logo`}
+              />
+              <span className="brand-divider" aria-hidden="true" />
+              <img
+                src="/assets/pathub-logo.png"
+                alt="PATHUB — Pragati Advanced Technology Hub logo"
               />
             </span>
             <div>

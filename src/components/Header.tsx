@@ -74,12 +74,17 @@ export const Header: React.FC = () => {
         <Link
           to="/"
           className="brand-lockup"
-          aria-label={`${festivalInfo.university_name} — ${festivalInfo.festival_name} Home`}
+          aria-label={`${festivalInfo.university_name} & PATHUB — ${festivalInfo.festival_name} Home`}
         >
-          <span className="university-logo-plate">
+          <span className="university-logo-plate university-logo-plate--cobranded">
             <img
               src="/assets/pragati-university-logo.png"
               alt={`${festivalInfo.university_name} official logo`}
+            />
+            <span className="brand-divider" aria-hidden="true" />
+            <img
+              src="/assets/pathub-logo.png"
+              alt="PATHUB — Pragati Advanced Technology Hub logo"
             />
           </span>
         </Link>
