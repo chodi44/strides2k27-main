@@ -16,10 +16,10 @@ async function run() {
       'meshopt.encoder': MeshoptEncoder,
     });
 
-  const inputPath = path.resolve('tripo_convert_517e687c-4f33-43f4-8272-62390a87ae0c.glb');
+  const inputPath = path.resolve('stdides 2.glb');
   const outDir = path.resolve('public/models');
   fs.mkdirSync(outDir, { recursive: true });
-  const outputPath = path.join(outDir, 'strides-2k27-optimized.glb');
+  const outputPath = path.join(outDir, 'stdides-2-optimized.glb');
 
   console.log('Reading original GLB...');
   const doc = await io.read(inputPath);

@@ -13,7 +13,7 @@ interface StridesScene3DProps {
   onModelError: () => void;
 }
 
-const MODEL_PATH = '/models/strides-2k27-optimized.glb';
+const MODEL_PATH = '/models/stdides-2-optimized.glb';
 
 function extendMeshopt(loader: { setMeshoptDecoder?: (decoder: typeof MeshoptDecoder) => void }) {
   if (loader.setMeshoptDecoder) {
@@ -77,8 +77,8 @@ const StridesLogoModel: React.FC<{
     const aspect = size.width / Math.max(1, size.height);
     const visW = visH * aspect;
 
-    const maxW = visW * (isMobile ? 0.72 : 0.56);
-    const maxH = visH * (isMobile ? 0.34 : 0.38);
+    const maxW = visW * (isMobile ? 0.84 : 0.56);
+    const maxH = visH * (isMobile ? 0.36 : 0.38);
     const sW = maxW / Math.max(0.01, bounds.x);
     const sH = maxH / Math.max(0.01, bounds.y);
     return Math.min(sW, sH);
@@ -105,7 +105,7 @@ const StridesLogoModel: React.FC<{
     const p = scrollProgressRef.current;
     const t = state.clock.elapsedTime;
 
-    const baseLift = isMobile ? 0.28 : 0.28;
+    const baseLift = isMobile ? 0.22 : 0.10;
     const idleY = baseLift + Math.sin(t * 1.1) * 0.012 * Math.max(0, 1 - p * 5);
     const px = isMobile ? 0 : pointerRef.current.x * 0.08 * Math.max(0, 1 - p * 4);
     const py = isMobile ? 0 : -pointerRef.current.y * 0.04 * Math.max(0, 1 - p * 4);

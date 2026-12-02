@@ -27,3 +27,4 @@ Thumbs.db
 # Large raw assets (>100MB GitHub limit)
 # Note: Optimized runtime models are kept in public/models/
 tripo_convert_*.glb
+stdides 2.glb
