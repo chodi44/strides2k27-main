@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ChevronDown, Compass } from 'lucide-react';
+import { ChevronsDown, Compass } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
 import { useCountdown, pad2 } from '../hooks/useCountdown';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -494,7 +494,7 @@ export const CinematicExperience: React.FC = () => {
           </div>
         </div>
 
-        {/* Floating Centered Scroll Down Indicator */}
+        {/* Floating Centered Portal-Dive Scroll Button */}
         {!reducedMotion && (
           <button
             ref={scrollDownRef}
@@ -503,13 +503,10 @@ export const CinematicExperience: React.FC = () => {
             onClick={handleScrollDown}
             aria-label="Scroll down to begin the journey"
           >
-            <span className="exp-scroll-mouse" aria-hidden="true">
-              <span className="exp-scroll-wheel" />
+            <span className="exp-scroll-orb" aria-hidden="true">
+              <ChevronsDown size={16} className="exp-scroll-chevrons" />
             </span>
-            <span className="exp-scroll-label">
-              <span>Scroll Down</span>
-              <ChevronDown size={14} className="exp-scroll-chevron" aria-hidden="true" />
-            </span>
+            <span className="exp-scroll-label">Scroll Down</span>
           </button>
         )}
 
