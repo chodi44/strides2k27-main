@@ -86,6 +86,7 @@ export const AdminPage: React.FC = () => {
     title: string;
     media_type: 'image' | 'video';
     category: MediaCategory;
+    department_id: string;
     url: string;
     caption: string;
     published: boolean;
@@ -93,6 +94,7 @@ export const AdminPage: React.FC = () => {
     title: '',
     media_type: 'image',
     category: 'campus',
+    department_id: '',
     url: '',
     caption: '',
     published: true,
@@ -272,11 +274,18 @@ export const AdminPage: React.FC = () => {
       return;
     }
 
+    const resolvedCategory: MediaCategory =
+      newMedia.media_type === 'video' &&
+      newMedia.category === 'department_video' &&
+      newMedia.department_id
+        ? (`dept:${newMedia.department_id}` as MediaCategory)
+        : newMedia.category;
+
     const item: MediaItem = {
       id: crypto.randomUUID ? crypto.randomUUID() : `media-${Date.now()}`,
       title: newMedia.title.trim(),
       media_type: newMedia.media_type,
-      category: newMedia.category,
+      category: resolvedCategory,
       url: newMedia.url.trim(),
       caption: newMedia.caption.trim() || null,
       display_order: mediaItems.length + 1,
@@ -292,6 +301,7 @@ export const AdminPage: React.FC = () => {
         title: '',
         media_type: 'image',
         category: 'campus',
+        department_id: '',
         url: '',
         caption: '',
         published: true,
@@ -939,10 +949,32 @@ export const AdminPage: React.FC = () => {
                       <option value="campus">Campus Photo</option>
                       <option value="poster">Official Poster</option>
                       <option value="teaser">Teaser Video</option>
+                      <option value="department_video">Department Video</option>
                       <option value="previous_year">Previous Year Photograph (Labeled)</option>
                       <option value="highlight">Festival Highlight</option>
                     </select>
                   </div>
+
+                  {newMedia.media_type === 'video' && newMedia.category === 'department_video' && (
+                    <div className="admin-field">
+                      <label htmlFor="media-dept">Select Department *</label>
+                      <select
+                        id="media-dept"
+                        value={newMedia.department_id}
+                        onChange={(e) =>
+                          setNewMedia({ ...newMedia, department_id: e.target.value })
+                        }
+                        required
+                      >
+                        <option value="">Choose a department festival...</option>
+                        {departments.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.festival_name} — {d.department_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="admin-field">
                     <label htmlFor="media-url">

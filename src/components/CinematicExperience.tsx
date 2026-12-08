@@ -76,6 +76,7 @@ export const CinematicExperience: React.FC = () => {
   );
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const lastWidthRef = useRef<number>(typeof window !== 'undefined' ? window.innerWidth : 1280);
   const scrollProgressRef = useRef<number>(0);
 
   const heroEyebrowRef = useRef<HTMLParagraphElement | null>(null);
@@ -167,7 +168,7 @@ export const CinematicExperience: React.FC = () => {
 
     const bloomGrow =
       smoothstep(0.83, 0.92, p) * (1 - smoothstep(0.93, 0.99, p));
-    const darkFade = smoothstep(0.9, 0.99, p);
+    const darkFade = smoothstep(0.89, 0.96, p);
 
     if (portalBloomRef.current) {
       portalBloomRef.current.style.opacity = String(bloomGrow * 0.72);
@@ -177,11 +178,16 @@ export const CinematicExperience: React.FC = () => {
       portalFadeOutRef.current.style.opacity = String(darkFade);
     }
     if (deptPreviewRef.current) {
-      const previewReveal = smoothstep(0.89, 0.98, p);
+      const previewReveal = smoothstep(0.87, 0.94, p);
       deptPreviewRef.current.style.opacity = String(previewReveal);
       deptPreviewRef.current.style.transform = `scale(${(0.95 + previewReveal * 0.05).toFixed(3)})`;
     }
   }, [webglOk, modelReady, reducedMotion]);
+
+  // Lock initial mobile viewport height in px so mobile URL-bar collapse/expand never shifts sticky container height mid-scroll
+  const [mobileLockedVh, setMobileLockedVh] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerHeight : 800
+  );
 
   // Mount 3D scene after first paint so initial hero logo renders instantaneously
   useEffect(() => {
@@ -190,19 +196,33 @@ export const CinematicExperience: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const onOrientation = () => setMobileLockedVh(window.innerHeight);
     const onResize = () => {
-      setIsMobile(window.innerWidth <= 860);
-      ScrollTrigger.refresh();
+      const w = window.innerWidth;
+      // Ignore height-only resizes (e.g. mobile browser URL bar show/hide) that oscillate ScrollTrigger/sticky ends
+      if (Math.abs(w - lastWidthRef.current) > 1) {
+        lastWidthRef.current = w;
+        const nextMobile = w <= 860;
+        setIsMobile(nextMobile);
+        setMobileLockedVh(window.innerHeight);
+        if (!nextMobile) {
+          ScrollTrigger.refresh();
+        }
+      }
     };
     window.addEventListener('resize', onResize, { passive: true });
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onOrientation, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onOrientation);
+    };
   }, []);
 
   useEffect(() => {
     const onVis = () => {
       const hidden = document.hidden;
       setIsTabHidden(hidden);
-      if (!hidden) {
+      if (!hidden && window.innerWidth > 860) {
         ScrollTrigger.refresh();
       }
     };
@@ -223,9 +243,14 @@ export const CinematicExperience: React.FC = () => {
 
   // Re-sync scroll progress immediately when returning to viewport or tab
   useEffect(() => {
-    if (!wrapperRef.current || reducedMotion) return;
+    if (!wrapperRef.current || reducedMotion) {
+      applyScrollVisuals(0);
+      return;
+    }
+    const stickyEl = wrapperRef.current.querySelector<HTMLElement>('.exp-sticky');
+    const viewH = stickyEl?.offsetHeight || window.innerHeight;
     const rect = wrapperRef.current.getBoundingClientRect();
-    const maxScroll = Math.max(1, wrapperRef.current.offsetHeight - window.innerHeight);
+    const maxScroll = Math.max(1, wrapperRef.current.offsetHeight - viewH);
     applyScrollVisuals(clamp01(-rect.top / maxScroll));
   }, [isVisible, isTabHidden, reducedMotion, applyScrollVisuals]);
 
@@ -306,16 +331,48 @@ export const CinematicExperience: React.FC = () => {
     };
   }, [reducedMotion, isVisible, isTabHidden]);
 
-  // Lenis smooth scroll + GSAP ScrollTrigger (scrub: 1)
+  // Mobile uses 100% native touch scrolling + passive rAF listener synced 1:1 with locked pixel height
+  // (eliminates Lenis momentum carryover & mobile URL-bar ScrollTrigger.refresh() oscillation).
+  // Desktop uses responsive low-inertia Lenis + ScrollTrigger for smooth mouse-wheel scrubbing.
   useEffect(() => {
     if (reducedMotion) {
       scrollProgressRef.current = 0;
+      applyScrollVisuals(0);
       return;
     }
 
+    const wrapper = wrapperRef.current;
+
+    const syncFromScrollY = () => {
+      if (!wrapper) return;
+      const stickyEl = wrapper.querySelector<HTMLElement>('.exp-sticky');
+      const viewH = stickyEl?.offsetHeight || window.innerHeight;
+      const rect = wrapper.getBoundingClientRect();
+      const maxScroll = Math.max(1, wrapper.offsetHeight - viewH);
+      applyScrollVisuals(clamp01(-rect.top / maxScroll));
+    };
+
+    if (isMobile) {
+      let rafPending = false;
+      const onNativeScroll = () => {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          syncFromScrollY();
+        });
+      };
+
+      syncFromScrollY();
+      window.addEventListener('scroll', onNativeScroll, { passive: true });
+      return () => {
+        window.removeEventListener('scroll', onNativeScroll);
+      };
+    }
+
     const lenis = new Lenis({
-      lerp: 0.11,
-      wheelMultiplier: 0.95,
+      lerp: 0.2,
+      wheelMultiplier: 0.9,
       smoothWheel: true,
       autoRaf: false,
     });
@@ -324,16 +381,6 @@ export const CinematicExperience: React.FC = () => {
     const tickLenis = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tickLenis);
     gsap.ticker.lagSmoothing(0);
-
-    const wrapper = wrapperRef.current;
-
-    const syncFromScrollY = () => {
-      if (!wrapper) return;
-      const rect = wrapper.getBoundingClientRect();
-      const maxScroll = Math.max(1, wrapper.offsetHeight - window.innerHeight);
-      const p = clamp01(-rect.top / maxScroll);
-      applyScrollVisuals(p);
-    };
 
     const st = wrapper
       ? ScrollTrigger.create({
@@ -347,7 +394,6 @@ export const CinematicExperience: React.FC = () => {
         })
       : null;
 
-    // Sync immediately in case page refreshed mid-scroll before first ScrollTrigger tick
     syncFromScrollY();
 
     return () => {
@@ -355,18 +401,22 @@ export const CinematicExperience: React.FC = () => {
       gsap.ticker.remove(tickLenis);
       lenis.destroy();
     };
-  }, [reducedMotion, applyScrollVisuals]);
+  }, [isMobile, reducedMotion, applyScrollVisuals]);
 
   const scrollToDepartments = () => {
-    const target = document.getElementById('departments');
-    target?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    const target = document.getElementById('departments-heading') || document.getElementById('departments');
+    if (!target) return;
+    const capsule = document.querySelector('.nav-capsule');
+    const offset = capsule ? Math.ceil(capsule.getBoundingClientRect().bottom + 20) : 96;
+    const top = Math.max(0, Math.round(target.getBoundingClientRect().top + (window.scrollY || 0) - offset));
+    window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
   };
 
   const handleScrollDown = () => {
     const currentY = window.scrollY || window.pageYOffset;
-    const targetY = currentY + window.innerHeight * 0.85;
+    const step = isMobile ? mobileLockedVh * 0.65 : window.innerHeight * 0.85;
     window.scrollTo({
-      top: targetY,
+      top: currentY + step,
       behavior: reducedMotion ? 'auto' : 'smooth',
     });
   };
@@ -378,13 +428,21 @@ export const CinematicExperience: React.FC = () => {
       id="experience"
       ref={wrapperRef}
       className={`exp-section ${reducedMotion ? 'is-reduced' : ''}`}
+      style={
+        isMobile && !reducedMotion
+          ? { height: `${Math.round(mobileLockedVh * 3.1)}px` }
+          : undefined
+      }
       aria-label="STRIDES 2K27 Interactive Experience"
     >
       <h1 className="sr-only">
         {festivalInfo.festival_name} — {festivalInfo.university_name}
       </h1>
 
-      <div className={reducedMotion ? 'exp-sticky-static' : 'exp-sticky'}>
+      <div
+        className={reducedMotion ? 'exp-sticky-static' : 'exp-sticky'}
+        style={isMobile && !reducedMotion ? { height: `${mobileLockedVh}px` } : undefined}
+      >
         {/* Living Hero Background (behind logo only, fades out as journey begins) */}
         <div ref={livingBgRef} className="exp-living-bg" aria-hidden="true">
           <div className="exp-blueprint-grid" />

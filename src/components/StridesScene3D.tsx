@@ -105,6 +105,10 @@ const StridesLogoModel: React.FC<{
 
   useEffect(() => {
     invalidate();
+    if (!hasNotifiedReadyRef.current) {
+      hasNotifiedReadyRef.current = true;
+      onReady();
+    }
     return () => {
       centeredScene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
@@ -114,7 +118,7 @@ const StridesLogoModel: React.FC<{
         }
       });
     };
-  }, [centeredScene, invalidate]);
+  }, [centeredScene, invalidate, onReady]);
 
   useEffect(() => {
     if (isMobile) return;
@@ -208,9 +212,14 @@ const RunnerGLBModel: React.FC<{
     const firstClip = Object.keys(actions)[0];
     const runAction = actions['Run_03'] || (firstClip ? actions[firstClip] : null);
     if (runAction) {
+      runAction.enabled = true;
+      runAction.setEffectiveWeight(1);
       runAction.reset().play();
       runAction.paused = true;
     }
+    return () => {
+      runAction?.stop();
+    };
   }, [actions]);
 
   useFrame(() => {
@@ -229,9 +238,16 @@ const RunnerGLBModel: React.FC<{
     const firstClip = Object.keys(actions)[0];
     const runAction = actions['Run_03'] || (firstClip ? actions[firstClip] : null);
     if (runAction) {
+      if (!runAction.isRunning()) {
+        runAction.enabled = true;
+        runAction.setEffectiveWeight(1);
+        runAction.play();
+        runAction.paused = true;
+      }
       const clipDuration = runAction.getClip().duration || 0.8;
       // 21.2m travel / ~2.23m stride ~ 9.5 full cycles -> feet lock cleanly to long avenue track
-      const cycleTime = (journeyT * 9.5 * clipDuration) % clipDuration;
+      const rawCycle = (journeyT * 9.5 * clipDuration) % clipDuration;
+      const cycleTime = Number.isFinite(rawCycle) && rawCycle >= 0 ? rawCycle : 0;
       runAction.time = cycleTime;
       mixer.update(0);
     }
@@ -1103,12 +1119,34 @@ const SceneWakeup: React.FC<{ isVisible: boolean; isTabHidden: boolean }> = ({
   isVisible,
   isTabHidden,
 }) => {
-  const { invalidate, size } = useThree();
+  const { gl, scene, camera, invalidate, size } = useThree();
+  const compiledRef = useRef(false);
+
   useEffect(() => {
     if (isVisible && !isTabHidden) {
       invalidate();
+      if (!compiledRef.current) {
+        compiledRef.current = true;
+        const id = window.setTimeout(() => {
+          try {
+            gl.compile(scene, camera);
+          } catch {
+            // Safe ignore if context lost
+          }
+        }, 120);
+        return () => window.clearTimeout(id);
+      }
     }
-  }, [isVisible, isTabHidden, size.width, size.height, invalidate]);
+  }, [isVisible, isTabHidden, size.width, size.height, invalidate, gl, scene, camera]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (isVisible && !isTabHidden) invalidate();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [isVisible, isTabHidden, invalidate]);
+
   return null;
 };
 
@@ -1133,7 +1171,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   return (
     <CanvasErrorBoundary onError={onModelError}>
       <Canvas
-        dpr={isMobile ? [1.25, 2] : [1, 1.5]}
+        dpr={isMobile ? [1, 1.5] : [1, 1.75]}
         camera={{ position: [0, 0, 3.2], fov: isMobile ? 48 : 38, near: 0.1, far: 75 }}
         frameloop={frameloop}
         gl={{ antialias: true, powerPreference: 'default', alpha: true }}

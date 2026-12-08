@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Grid, Layers, Search, X } from 'lucide-react
 import { useFestival } from '../context/FestivalContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { DepartmentCard } from './DepartmentCard';
+import { DepartmentSpotlight } from './DepartmentSpotlight';
 import './DepartmentExplorer.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -18,6 +19,11 @@ export const DepartmentExplorer: React.FC = () => {
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 860 : false
   );
+  const [mobileLockedVh, setMobileLockedVh] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerHeight : 800
+  );
+  const lastWidthRef = useRef<number>(typeof window !== 'undefined' ? window.innerWidth : 1280);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const activeIdxRef = useRef(0);
   const [scrollDistance, setScrollDistance] = useState(0);
@@ -30,9 +36,21 @@ export const DepartmentExplorer: React.FC = () => {
   const stRef = useRef<ScrollTrigger | null>(null);
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 860);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const onOrientation = () => setMobileLockedVh(window.innerHeight);
+    const onResize = () => {
+      const w = window.innerWidth;
+      if (Math.abs(w - lastWidthRef.current) > 1) {
+        lastWidthRef.current = w;
+        setIsMobile(w <= 860);
+        setMobileLockedVh(window.innerHeight);
+      }
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('orientationchange', onOrientation, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onOrientation);
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -49,8 +67,13 @@ export const DepartmentExplorer: React.FC = () => {
     setActiveIndex((prev) => Math.min(prev, Math.max(0, filtered.length - 1)));
   }, [filtered.length]);
 
-  const useDesktopStickyPanorama =
-    !isMobile && !reducedMotion && viewMode === 'panorama' && filtered.length > 1;
+  const useStickyPanorama =
+    !reducedMotion && viewMode === 'panorama' && filtered.length > 1;
+  const useDesktopStickyPanorama = useStickyPanorama && !isMobile;
+  const useMobileStickyPanorama = useStickyPanorama && isMobile;
+
+  const mobileStickyHeight = Math.max(460, mobileLockedVh - 74);
+  const mobileScrollTravel = Math.max(360, Math.round(scrollDistance * 0.68));
 
   const measureOverflow = useCallback(() => {
     const viewportEl = viewportRef.current;
@@ -68,13 +91,16 @@ export const DepartmentExplorer: React.FC = () => {
       ? lastCard.offsetLeft + lastCard.offsetWidth
       : trackEl.scrollWidth;
 
-    // Leave generous unmasked right margin so final card (and border glow) never clips under fade mask or viewport edge
-    const safeRightMargin = Math.max(padRight, vw * 0.06, 48);
+    // On mobile center the final card neatly in viewport; on desktop keep generous unmasked right margin
+    const safeRightMargin =
+      vw <= 860
+        ? Math.max(padRight, Math.round((vw - (lastCard?.offsetWidth || 300)) / 2), 24)
+        : Math.max(padRight, vw * 0.06, 48);
     const targetRightX = vw - safeRightMargin;
     return Math.max(0, Math.ceil(padLeft + trackContentWidth - targetRightX));
   }, []);
 
-  // Measure horizontal overflow and drive track X via sticky container (no GSAP pin DOM reparenting -> zero React removeChild errors)
+  // Desktop sticky panorama driven by GSAP ScrollTrigger (width > 860px)
   useEffect(() => {
     if (stRef.current) {
       stRef.current.kill();
@@ -85,7 +111,7 @@ export const DepartmentExplorer: React.FC = () => {
     const viewportEl = viewportRef.current;
     const trackEl = trackRef.current;
 
-    if (!useDesktopStickyPanorama || !wrapperEl || !viewportEl || !trackEl) {
+    if (!useStickyPanorama || !wrapperEl || !viewportEl || !trackEl) {
       if (trackEl) gsap.set(trackEl, { clearProps: 'transform' });
       setScrollDistance(0);
       return;
@@ -94,75 +120,157 @@ export const DepartmentExplorer: React.FC = () => {
     const initialDist = measureOverflow();
     setScrollDistance(initialDist);
 
-    const ctx = gsap.context(() => {
-      const tween = gsap.to(trackEl, {
-        x: () => -measureOverflow(),
-        ease: 'none',
-        scrollTrigger: {
-          trigger: wrapperEl,
-          start: 'top top+=76',
-          end: 'bottom bottom',
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            if (progressFillRef.current) {
-              progressFillRef.current.style.width = `${Math.max(8, self.progress * 100).toFixed(1)}%`;
-            }
-            const lastIdx = Math.max(0, filtered.length - 1);
-            // Require true end-of-travel settlement before marking final index (keeps Next enabled until last card clears right edge)
-            const idx =
-              self.progress >= 0.992
-                ? lastIdx
-                : Math.min(Math.max(0, lastIdx - 1), Math.round(self.progress * lastIdx));
-            if (idx !== activeIdxRef.current) {
-              activeIdxRef.current = idx;
-              setActiveIndex(idx);
-            }
+    if (useDesktopStickyPanorama) {
+      const ctx = gsap.context(() => {
+        const tween = gsap.to(trackEl, {
+          x: () => -measureOverflow(),
+          ease: 'none',
+          scrollTrigger: {
+            trigger: wrapperEl,
+            start: 'top top+=76',
+            end: 'bottom bottom',
+            scrub: true,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              if (progressFillRef.current) {
+                progressFillRef.current.style.width = `${Math.max(8, self.progress * 100).toFixed(1)}%`;
+              }
+              const lastIdx = Math.max(0, filtered.length - 1);
+              const idx =
+                self.progress >= 0.992
+                  ? lastIdx
+                  : Math.min(Math.max(0, lastIdx - 1), Math.round(self.progress * lastIdx));
+              if (idx !== activeIdxRef.current) {
+                activeIdxRef.current = idx;
+                setActiveIndex(idx);
+              }
+            },
           },
-        },
-      });
-      stRef.current = tween.scrollTrigger ?? null;
-    }, wrapperEl);
+        });
+        stRef.current = tween.scrollTrigger ?? null;
+      }, wrapperEl);
 
-    let refreshRaf = 0;
-    const scheduleRecalc = () => {
-      cancelAnimationFrame(refreshRaf);
-      refreshRaf = requestAnimationFrame(() => {
+      let refreshRaf = 0;
+      const scheduleRecalc = () => {
+        cancelAnimationFrame(refreshRaf);
+        refreshRaf = requestAnimationFrame(() => {
+          const nextDist = measureOverflow();
+          setScrollDistance((prev) => (Math.abs(prev - nextDist) > 1 ? nextDist : prev));
+          ScrollTrigger.refresh();
+        });
+      };
+
+      const ro = new ResizeObserver(scheduleRecalc);
+      ro.observe(viewportEl);
+      ro.observe(trackEl);
+      window.addEventListener('resize', scheduleRecalc, { passive: true });
+      trackEl.addEventListener('load', scheduleRecalc, true);
+      document.fonts?.ready.then(scheduleRecalc).catch(() => {});
+
+      scheduleRecalc();
+
+      return () => {
+        cancelAnimationFrame(refreshRaf);
+        ro.disconnect();
+        window.removeEventListener('resize', scheduleRecalc);
+        trackEl.removeEventListener('load', scheduleRecalc, true);
+        ctx.revert();
+        stRef.current = null;
+      };
+    }
+
+    // Mobile sticky panorama driven natively via rAF passive scroll (zero ScrollTrigger height oscillation!)
+    let rafPending = false;
+    const syncMobilePanorama = () => {
+      const stickyEl = wrapperEl.querySelector<HTMLElement>('.dept-panorama-sticky');
+      const stickyTop = 74;
+      const stickyH = stickyEl?.offsetHeight || mobileStickyHeight;
+      const maxTravel = Math.max(1, wrapperEl.offsetHeight - stickyH);
+      const rect = wrapperEl.getBoundingClientRect();
+      const prog = Math.min(1, Math.max(0, (stickyTop - rect.top) / maxTravel));
+      const dist = measureOverflow();
+
+      trackEl.style.transform = `translate3d(${(-prog * dist).toFixed(1)}px, 0, 0)`;
+      if (progressFillRef.current) {
+        progressFillRef.current.style.width = `${Math.max(8, prog * 100).toFixed(1)}%`;
+      }
+      const lastIdx = Math.max(0, filtered.length - 1);
+      const idx =
+        prog >= 0.99
+          ? lastIdx
+          : Math.min(Math.max(0, lastIdx - 1), Math.round(prog * lastIdx));
+      if (idx !== activeIdxRef.current) {
+        activeIdxRef.current = idx;
+        setActiveIndex(idx);
+      }
+    };
+
+    const onNativeScroll = () => {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        syncMobilePanorama();
+      });
+    };
+
+    let recalcRaf = 0;
+    const scheduleMobileRecalc = () => {
+      cancelAnimationFrame(recalcRaf);
+      recalcRaf = requestAnimationFrame(() => {
         const nextDist = measureOverflow();
         setScrollDistance((prev) => (Math.abs(prev - nextDist) > 1 ? nextDist : prev));
-        ScrollTrigger.refresh();
+        syncMobilePanorama();
       });
     };
 
-    const ro = new ResizeObserver(scheduleRecalc);
+    const ro = new ResizeObserver(scheduleMobileRecalc);
     ro.observe(viewportEl);
     ro.observe(trackEl);
-    window.addEventListener('resize', scheduleRecalc, { passive: true });
-    trackEl.addEventListener('load', scheduleRecalc, true);
-    document.fonts?.ready.then(scheduleRecalc).catch(() => {});
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+    trackEl.addEventListener('load', scheduleMobileRecalc, true);
+    document.fonts?.ready.then(scheduleMobileRecalc).catch(() => {});
 
-    scheduleRecalc();
+    scheduleMobileRecalc();
 
     return () => {
-      cancelAnimationFrame(refreshRaf);
+      cancelAnimationFrame(recalcRaf);
       ro.disconnect();
-      window.removeEventListener('resize', scheduleRecalc);
-      trackEl.removeEventListener('load', scheduleRecalc, true);
-      ctx.revert();
-      stRef.current = null;
+      window.removeEventListener('scroll', onNativeScroll);
+      trackEl.removeEventListener('load', scheduleMobileRecalc, true);
     };
-  }, [useDesktopStickyPanorama, filtered.length, measureOverflow]);
+  }, [
+    useStickyPanorama,
+    useDesktopStickyPanorama,
+    filtered.length,
+    measureOverflow,
+    mobileStickyHeight,
+  ]);
 
   useEffect(() => {
-    if (!useDesktopStickyPanorama) return;
-    const id = requestAnimationFrame(() => ScrollTrigger.refresh());
-    return () => cancelAnimationFrame(id);
-  }, [useDesktopStickyPanorama, scrollDistance]);
+    if (useDesktopStickyPanorama) {
+      const id = requestAnimationFrame(() => ScrollTrigger.refresh());
+      return () => cancelAnimationFrame(id);
+    }
+    if (useMobileStickyPanorama) {
+      const id = requestAnimationFrame(() => {
+        const wrapperEl = scrollWrapperRef.current;
+        const trackEl = trackRef.current;
+        if (!wrapperEl || !trackEl) return;
+        const stickyEl = wrapperEl.querySelector<HTMLElement>('.dept-panorama-sticky');
+        const stickyH = stickyEl?.offsetHeight || mobileStickyHeight;
+        const maxTravel = Math.max(1, wrapperEl.offsetHeight - stickyH);
+        const prog = Math.min(1, Math.max(0, (74 - wrapperEl.getBoundingClientRect().top) / maxTravel));
+        trackEl.style.transform = `translate3d(${(-prog * measureOverflow()).toFixed(1)}px, 0, 0)`;
+      });
+      return () => cancelAnimationFrame(id);
+    }
+  }, [useDesktopStickyPanorama, useMobileStickyPanorama, scrollDistance, mobileStickyHeight, measureOverflow]);
 
-  // Keep mobile snap row counter & Prev/Next buttons synchronized with manual finger swipes & resizes
+  // Keep reduced-motion mobile snap row counter & Prev/Next buttons synchronized with manual finger swipes
   useEffect(() => {
     const row = mobileRowRef.current;
-    if (!row || (!isMobile && !reducedMotion)) return;
+    if (!row || !(isMobile && reducedMotion)) return;
 
     const syncMobileIndex = () => {
       const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
@@ -223,6 +331,19 @@ export const DepartmentExplorer: React.FC = () => {
       return;
     }
 
+    if (useMobileStickyPanorama && scrollWrapperRef.current) {
+      const wrapperEl = scrollWrapperRef.current;
+      const stickyEl = wrapperEl.querySelector<HTMLElement>('.dept-panorama-sticky');
+      const stickyH = stickyEl?.offsetHeight || mobileStickyHeight;
+      const maxTravel = Math.max(1, wrapperEl.offsetHeight - stickyH);
+      const wrapperStartY =
+        wrapperEl.getBoundingClientRect().top + (window.scrollY || window.pageYOffset) - 74;
+      const ratio = filtered.length > 1 ? clamped / (filtered.length - 1) : 0;
+      const targetY = wrapperStartY + ratio * maxTravel;
+      window.scrollTo({ top: Math.max(0, Math.round(targetY)), behavior: 'smooth' });
+      return;
+    }
+
     if (mobileRowRef.current) {
       const row = mobileRowRef.current;
       if (clamped === 0) {
@@ -235,7 +356,11 @@ export const DepartmentExplorer: React.FC = () => {
       }
       const cards = row.querySelectorAll('.dept-card');
       const card = cards[clamped] as HTMLElement | undefined;
-      card?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      if (card) {
+        // Horizontal-only centering so Prev/Next clicks never jolt vertical page scroll
+        const targetLeft = Math.max(0, card.offsetLeft - (row.clientWidth - card.offsetWidth) / 2);
+        row.scrollTo({ left: targetLeft, behavior: 'smooth' });
+      }
     }
   };
 
@@ -283,7 +408,7 @@ export const DepartmentExplorer: React.FC = () => {
               )}
             </div>
 
-            {!isMobile && filtered.length > 1 && (
+            {filtered.length > 1 && !reducedMotion && (
               <div className="dept-view-toggle" role="group" aria-label="Layout mode">
                 <button
                   type="button"
@@ -359,7 +484,7 @@ export const DepartmentExplorer: React.FC = () => {
       )}
 
       {/* Multiple results: Grid view */}
-      {filtered.length > 1 && viewMode === 'grid' && !isMobile && (
+      {filtered.length > 1 && (viewMode === 'grid' || (reducedMotion && !isMobile)) && (
         <div className="container">
           <div className="dept-grid">
             {filtered.map((dept, idx) => (
@@ -369,17 +494,42 @@ export const DepartmentExplorer: React.FC = () => {
         </div>
       )}
 
-      {/* Multiple results: Desktop Sticky Panorama */}
-      {useDesktopStickyPanorama && (
+      {/* Multiple results: Desktop & Mobile Sticky Scroll Panorama */}
+      {useStickyPanorama && (
         <div
           ref={scrollWrapperRef}
           className="dept-panorama-scroll-wrapper"
           style={{
-            height: `calc(100vh - var(--nav-height) + ${Math.max(400, scrollDistance)}px)`,
+            height: useMobileStickyPanorama
+              ? `${mobileStickyHeight + mobileScrollTravel}px`
+              : `calc(100vh - var(--nav-height) + ${Math.max(400, scrollDistance)}px)`,
           }}
         >
-          <div className="dept-panorama-sticky">
-            <div ref={viewportRef} className="dept-panorama-viewport">
+          <div
+            className="dept-panorama-sticky"
+            style={
+              useMobileStickyPanorama
+                ? { top: '74px', height: `${mobileStickyHeight}px` }
+                : undefined
+            }
+          >
+            <div
+              ref={viewportRef}
+              className="dept-panorama-viewport"
+              onTouchStart={(e) => {
+                if (!isMobile || !e.touches[0]) return;
+                touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+              }}
+              onTouchEnd={(e) => {
+                if (!isMobile || !touchStartRef.current || !e.changedTouches[0]) return;
+                const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+                const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+                touchStartRef.current = null;
+                if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+                  scrollToPanel(activeIndex + (dx < 0 ? 1 : -1));
+                }
+              }}
+            >
               <div ref={trackRef} className="dept-panorama-track">
                 {filtered.map((dept, idx) => {
                   const isCentered = idx === activeIndex;
@@ -439,8 +589,8 @@ export const DepartmentExplorer: React.FC = () => {
         </div>
       )}
 
-      {/* Mobile / Reduced-Motion swipeable snap row */}
-      {filtered.length > 1 && (isMobile || reducedMotion) && (
+      {/* Reduced-Motion fallback swipeable snap row on mobile */}
+      {filtered.length > 1 && isMobile && reducedMotion && (
         <div className="dept-mobile-wrap">
           <div
             ref={mobileRowRef}
@@ -479,6 +629,9 @@ export const DepartmentExplorer: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Dedicated Department Promotion Video Slider immediately after department cards */}
+      <DepartmentSpotlight />
     </section>
   );
 };

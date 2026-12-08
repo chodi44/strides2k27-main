@@ -24,7 +24,14 @@ export interface FestivalInfo {
 }
 
 export type MediaType = 'image' | 'video';
-export type MediaCategory = 'campus' | 'poster' | 'teaser' | 'previous_year' | 'highlight';
+export type MediaCategory =
+  | 'campus'
+  | 'poster'
+  | 'teaser'
+  | 'previous_year'
+  | 'highlight'
+  | 'department_video'
+  | `dept:${string}`;
 
 export interface MediaItem {
   id: string;
