@@ -169,23 +169,17 @@ return (
         <h4 className="gallery-card__title">{meta.title}</h4>
         {meta.description && <p className="gallery-card__desc">{meta.description}</p>}
       </div>
-
-      <figcaption className="gallery-card__caption-footer">
-        <div className="gallery-card__title-group">
-          <h4 className="gallery-card__title">{meta.title}</h4>
-          {meta.description && <p className="gallery-card__desc">{meta.description}</p>}
-        </div>
-        <button
-          type="button"
-          className="gallery-card__expand-chip"
-          onClick={onExpand}
-          aria-label={`Open ${meta.title} in fullscreen viewer`}
-        >
-          <Maximize2 size={12} aria-hidden="true" />
-          <span>Theater</span>
-        </button>
-      </figcaption>
-    </figure>
+      <button
+        type="button"
+        className="gallery-card__expand-chip"
+        onClick={onExpand}
+        aria-label={`Open ${meta.title} in fullscreen viewer`}
+      >
+        <Maximize2 size={12} aria-hidden="true" />
+        <span>Theater</span>
+      </button>
+    </figcaption>
+  </figure>
   );
 };
 
