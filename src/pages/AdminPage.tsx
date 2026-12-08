@@ -82,6 +82,10 @@ export const AdminPage: React.FC = () => {
   const [infoForm, setInfoForm] = useState<FestivalInfo>(festivalInfo);
 
   // Media form state
+  const [editingMediaMeta, setEditingMediaMeta] = useState<{
+    id: string;
+    display_order: number;
+  } | null>(null);
   const [newMedia, setNewMedia] = useState<{
     title: string;
     media_type: 'image' | 'video';
@@ -99,6 +103,56 @@ export const AdminPage: React.FC = () => {
     caption: '',
     published: true,
   });
+
+  const resetMediaForm = () => {
+    setEditingMediaMeta(null);
+    setNewMedia({
+      title: '',
+      media_type: 'image',
+      category: 'campus',
+      department_id: '',
+      url: '',
+      caption: '',
+      published: true,
+    });
+  };
+
+  const startEditMedia = (m: MediaItem) => {
+    const rawCat = m.category || 'campus';
+    const isDept = rawCat.startsWith('dept:');
+    setStatusMsg(null);
+    setEditingMediaMeta({ id: m.id, display_order: m.display_order });
+    setNewMedia({
+      title: m.title,
+      media_type: m.media_type,
+      category: isDept ? 'department_video' : rawCat,
+      department_id: isDept ? rawCat.slice(5) : '',
+      url: m.url,
+      caption: m.caption || '',
+      published: m.published,
+    });
+    document.getElementById('media-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleMoveMedia = async (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= mediaItems.length) return;
+    const a = mediaItems[index];
+    const b = mediaItems[target];
+    const orderA = a.display_order;
+    const orderB = b.display_order;
+    const nextOrderA = orderA === orderB ? target + 1 : orderB;
+    const nextOrderB = orderA === orderB ? index + 1 : orderA;
+    const res1 = await saveMediaItem({ ...a, display_order: nextOrderA });
+    if (res1.error) {
+      setStatusMsg({ type: 'err', text: res1.error });
+      return;
+    }
+    const res2 = await saveMediaItem({ ...b, display_order: nextOrderB });
+    if (res2.error) {
+      setStatusMsg({ type: 'err', text: res2.error });
+    }
+  };
 
   // Announcements form state
   const [newAnnouncement, setNewAnnouncement] = useState<{
@@ -274,6 +328,18 @@ export const AdminPage: React.FC = () => {
       return;
     }
 
+    if (
+      newMedia.media_type === 'video' &&
+      newMedia.category === 'department_video' &&
+      !newMedia.department_id
+    ) {
+      setStatusMsg({
+        type: 'err',
+        text: 'Please choose which department owns this promotional video.',
+      });
+      return;
+    }
+
     const resolvedCategory: MediaCategory =
       newMedia.media_type === 'video' &&
       newMedia.category === 'department_video' &&
@@ -281,14 +347,17 @@ export const AdminPage: React.FC = () => {
         ? (`dept:${newMedia.department_id}` as MediaCategory)
         : newMedia.category;
 
+    const maxOrder = mediaItems.reduce((acc, m) => Math.max(acc, m.display_order || 0), 0);
+    const isEditing = Boolean(editingMediaMeta);
+
     const item: MediaItem = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `media-${Date.now()}`,
+      id: editingMediaMeta?.id || (crypto.randomUUID ? crypto.randomUUID() : `media-${Date.now()}`),
       title: newMedia.title.trim(),
       media_type: newMedia.media_type,
       category: resolvedCategory,
       url: newMedia.url.trim(),
       caption: newMedia.caption.trim() || null,
-      display_order: mediaItems.length + 1,
+      display_order: editingMediaMeta ? editingMediaMeta.display_order : maxOrder + 1,
       published: newMedia.published,
     };
 
@@ -296,16 +365,11 @@ export const AdminPage: React.FC = () => {
     if (res.error) {
       setStatusMsg({ type: 'err', text: res.error });
     } else {
-      setStatusMsg({ type: 'ok', text: 'Media item added.' });
-      setNewMedia({
-        title: '',
-        media_type: 'image',
-        category: 'campus',
-        department_id: '',
-        url: '',
-        caption: '',
-        published: true,
+      setStatusMsg({
+        type: 'ok',
+        text: isEditing ? 'Media item updated.' : 'Media item added.',
       });
+      resetMediaForm();
     }
   };
 
@@ -902,10 +966,22 @@ export const AdminPage: React.FC = () => {
             {/* MEDIA TAB */}
             {activeTab === 'media' && (
               <div className="admin-section">
-                <form onSubmit={handleMediaAdd} className="admin-card" style={{ marginBottom: '1.5rem' }}>
-                  <h2 style={{ margin: '0 0 1rem', fontFamily: 'var(--font-heading)' }}>
-                    Add Gallery Image or Video
-                  </h2>
+                <form id="media-form" onSubmit={handleMediaAdd} className="admin-card" style={{ marginBottom: '1.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
+                    <h2 style={{ margin: 0, fontFamily: 'var(--font-heading)' }}>
+                      {editingMediaMeta ? 'Edit Gallery Image or Video' : 'Add Gallery Image or Video'}
+                    </h2>
+                    {editingMediaMeta && (
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+                        onClick={resetMediaForm}
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
                   <div className="admin-grid-2">
                     <div className="admin-field">
                       <label htmlFor="media-title">Title *</label>
@@ -1028,10 +1104,15 @@ export const AdminPage: React.FC = () => {
                     <span>Publish immediately to public gallery</span>
                   </label>
 
-                  <div style={{ marginTop: '1rem' }}>
+                  <div style={{ marginTop: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
                     <button type="submit" className="btn-gold">
-                      Add Media Item
+                      {editingMediaMeta ? 'Save Media Changes' : 'Add Media Item'}
                     </button>
+                    {editingMediaMeta && (
+                      <button type="button" className="btn-ghost" onClick={resetMediaForm}>
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 </form>
 
@@ -1041,40 +1122,78 @@ export const AdminPage: React.FC = () => {
                       No media items yet. The public gallery remains hidden until at least one item is published.
                     </p>
                   ) : (
-                    mediaItems.map((m) => (
-                      <div key={m.id} className="admin-list-row">
-                        <div>
-                          <div style={{ fontWeight: 600 }}>
-                            {m.title}{' '}
-                            <span className={`admin-pill ${m.published ? 'is-pub' : 'is-draft'}`}>
-                              {m.published ? 'Published' : 'Hidden'}
-                            </span>
+                    mediaItems.map((m, idx) => {
+                      const rawCat = m.category || 'campus';
+                      const deptMatch = rawCat.startsWith('dept:')
+                        ? departments.find((d) => d.id === rawCat.slice(5))
+                        : null;
+                      const catBadge = deptMatch
+                        ? `DEPT VIDEO · ${deptMatch.festival_name}`
+                        : rawCat.toUpperCase();
+                      return (
+                        <div key={m.id} className="admin-list-row">
+                          <div>
+                            <div style={{ fontWeight: 600 }}>
+                              {m.title}{' '}
+                              <span className={`admin-pill ${m.published ? 'is-pub' : 'is-draft'}`}>
+                                {m.published ? 'Published' : 'Hidden'}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '0.84rem', color: 'var(--ivory-dim)' }}>
+                              {m.media_type.toUpperCase()} · {catBadge} · {m.url.slice(0, 56)}
+                            </div>
                           </div>
-                          <div style={{ fontSize: '0.84rem', color: 'var(--ivory-dim)' }}>
-                            {m.media_type.toUpperCase()} · {m.url.slice(0, 64)}
+                          <div className="admin-row-actions">
+                            <button
+                              type="button"
+                              className="btn-ghost admin-icon-btn"
+                              onClick={() => handleMoveMedia(idx, -1)}
+                              disabled={idx === 0}
+                              aria-label={`Move ${m.title} up`}
+                            >
+                              <ArrowUp size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost admin-icon-btn"
+                              onClick={() => handleMoveMedia(idx, 1)}
+                              disabled={idx === mediaItems.length - 1}
+                              aria-label={`Move ${m.title} down`}
+                            >
+                              <ArrowDown size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+                              onClick={() => saveMediaItem({ ...m, published: !m.published })}
+                            >
+                              {m.published ? 'Hide' : 'Publish'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
+                              onClick={() => startEditMedia(m)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost admin-icon-btn"
+                              style={{ borderColor: 'rgba(226, 92, 92, 0.4)', color: '#e25c5c' }}
+                              onClick={() => {
+                                if (editingMediaMeta?.id === m.id) resetMediaForm();
+                                deleteMediaItem(m.id);
+                              }}
+                              aria-label={`Delete ${m.title}`}
+                            >
+                              <Trash2 size={15} />
+                            </button>
                           </div>
                         </div>
-                        <div className="admin-row-actions">
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            style={{ padding: '0.45rem 0.9rem', fontSize: '0.82rem' }}
-                            onClick={() => saveMediaItem({ ...m, published: !m.published })}
-                          >
-                            {m.published ? 'Hide' : 'Publish'}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-ghost admin-icon-btn"
-                            style={{ borderColor: 'rgba(226, 92, 92, 0.4)', color: '#e25c5c' }}
-                            onClick={() => deleteMediaItem(m.id)}
-                            aria-label={`Delete ${m.title}`}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>

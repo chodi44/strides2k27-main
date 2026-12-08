@@ -42,7 +42,14 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
   const playerKey = `spotlight:${item.id}`;
   const [isPlaying, setIsPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [naturalDims, setNaturalDims] = useState<{ w: number; h: number } | null>(null);
   const parsed = useMemo(() => parseVideoUrl(item.url), [item.url]);
+  const isPortrait = naturalDims ? naturalDims.h > naturalDims.w : aspectHint === 'portrait';
+  const frameAspect = naturalDims
+    ? `${naturalDims.w} / ${naturalDims.h}`
+    : aspectHint === 'portrait'
+    ? '9 / 16'
+    : '16 / 9';
 
   useEffect(() => {
     registerManagedVideo(playerKey, videoRef.current);
@@ -99,8 +106,11 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
   };
 
   return (
-    <article className="spotlight-card">
-      <div className="spotlight-card__media">
+    <article className={`spotlight-card ${isPortrait ? 'is-portrait' : 'is-landscape'}`}>
+      <div
+        className={`spotlight-card__media ${isPortrait ? 'is-portrait' : 'is-landscape'}`}
+        style={parsed.kind === 'direct' ? { aspectRatio: frameAspect } : undefined}
+      >
         {parsed.kind === 'direct' ? (
           <>
             <video
@@ -110,10 +120,13 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
               playsInline
               preload="metadata"
               aria-label={`${festivalName} — ${title}`}
-              className={`spotlight-card__video ${aspectHint === 'portrait' ? 'is-portrait' : ''}`}
+              className="spotlight-card__video"
               onClick={togglePlay}
               onLoadedMetadata={(e) => {
                 const el = e.currentTarget;
+                if (el.videoWidth > 0 && el.videoHeight > 0) {
+                  setNaturalDims({ w: el.videoWidth, h: el.videoHeight });
+                }
                 if (el.currentTime < 0.1 && el.duration > 1.5) {
                   try {
                     el.currentTime = 0.65;
@@ -176,7 +189,11 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
         <div className="spotlight-card__meta">
           <span className="spotlight-card__festival">{festivalName}</span>
           <span className="spotlight-card__dept">{departmentName}</span>
-          <h4 className="spotlight-card__title">{title}</h4>
+          {title.trim().toLowerCase() !== festivalName.trim().toLowerCase() ? (
+            <h4 className="spotlight-card__title">{title}</h4>
+          ) : (
+            <span className="spotlight-card__promo-tag">Official Department Promo</span>
+          )}
         </div>
         <button
           type="button"
@@ -331,27 +348,31 @@ export const DepartmentSpotlight: React.FC = () => {
 
         {departmentVideos.length > 0 && (
           <div className="dept-spotlight__controls">
-            <span className="dept-panorama-counter" aria-live="polite">
-              {String(slideIndex + 1).padStart(2, '0')} / {String(totalStops).padStart(2, '0')}
-            </span>
-            <button
-              type="button"
-              className="spotlight-arrow-btn"
-              onClick={() => scrollToSlide(slideIndex - 1)}
-              disabled={!canPrev}
-              aria-label="Previous department promotion video"
-            >
-              <ChevronLeft size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="spotlight-arrow-btn"
-              onClick={() => scrollToSlide(slideIndex + 1)}
-              disabled={!canNext}
-              aria-label="Next department promotion video"
-            >
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
+            {totalStops > 1 && (
+              <>
+                <span className="dept-panorama-counter" aria-live="polite">
+                  {String(slideIndex + 1).padStart(2, '0')} / {String(totalStops).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  className="spotlight-arrow-btn"
+                  onClick={() => scrollToSlide(slideIndex - 1)}
+                  disabled={!canPrev}
+                  aria-label="Previous department promotion video"
+                >
+                  <ChevronLeft size={18} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="spotlight-arrow-btn"
+                  onClick={() => scrollToSlide(slideIndex + 1)}
+                  disabled={!canNext}
+                  aria-label="Next department promotion video"
+                >
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -373,7 +394,11 @@ export const DepartmentSpotlight: React.FC = () => {
             }
           }}
         >
-          <div ref={trackRef} className="dept-spotlight__track">
+          <div
+            ref={trackRef}
+            className="dept-spotlight__track"
+            data-count={departmentVideos.length === 1 ? '1' : departmentVideos.length === 2 ? '2' : 'many'}
+          >
             {departmentVideos.map((vid) => {
               const meta = metaMap.get(vid.id)!;
               return (

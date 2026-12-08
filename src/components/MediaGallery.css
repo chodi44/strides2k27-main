@@ -6,6 +6,7 @@
     linear-gradient(180deg, #13161f 0%, #171a24 55%, #12151d 100%);
   border-top: 1px solid rgba(212, 175, 55, 0.18);
   overflow-x: clip;
+  scroll-margin-top: 90px;
 }
 
 .gallery-header {
@@ -19,8 +20,32 @@
 
 .gallery-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+
+.gallery-spotlight-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.56rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.36);
+  background: rgba(212, 175, 55, 0.1);
+  color: var(--gold-bright);
+  font-family: var(--font-heading);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.gallery-spotlight-link:hover {
+  border-color: var(--gold-bright);
+  background: rgba(212, 175, 55, 0.2);
 }
 
 .gallery-search-wrap {
@@ -163,7 +188,7 @@
   color: var(--amber-accent);
 }
 
-/* Balanced Responsive Equal-Height Grid */
+/* Balanced Responsive Equal-Height Grid for Photos & Posters */
 .gallery-balanced-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -171,12 +196,38 @@
   align-items: stretch;
 }
 
+/* Ratio-Preserving Adaptive Flex Grid for Mixed Landscape + Portrait Videos */
+.gallery-video-mosaic {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+.gallery-video-mosaic .gallery-card--separated.is-landscape {
+  flex: 1 1 360px;
+  max-width: 540px;
+}
+
+.gallery-video-mosaic .gallery-card--separated.is-portrait {
+  flex: 0 1 272px;
+  width: min(100%, 272px);
+}
+
 .gallery-balanced-grid[data-cols='2'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+#gallery-heading,
+#gallery-general-videos-heading,
+#gallery-photos-posters-heading {
+  scroll-margin-top: 98px;
+}
+
 .gallery-balanced-grid[data-cols='1'] {
   grid-template-columns: minmax(0, 680px);
+  justify-content: center;
 }
 
 .gallery-card--separated {
@@ -208,6 +259,7 @@
 
 .gallery-card__frame--video {
   aspect-ratio: 16 / 9;
+  max-height: min(64svh, 520px);
 }
 
 .gallery-card__frame--photo {
@@ -225,7 +277,7 @@
   display: block;
   border: 0;
   object-fit: contain;
-  background: #090c14;
+  background: radial-gradient(circle at center, rgba(44, 96, 204, 0.14), #090c14 78%);
   cursor: pointer;
 }
 
@@ -233,7 +285,8 @@
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
+  object-fit: contain;
+  background: #090c14;
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -271,6 +324,30 @@
 .gallery-card__frame--video:hover .gallery-video-play-overlay.is-playing,
 .gallery-video-play-overlay.is-playing:focus-visible {
   opacity: 0.92;
+}
+
+.gallery-card__caption-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  width: fit-content;
+  margin-bottom: 0.42rem;
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  font-family: var(--font-heading);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: rgba(212, 175, 55, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.36);
+  color: var(--gold-bright);
+}
+
+.gallery-card__caption-badge.is-archive {
+  background: rgba(246, 184, 93, 0.12);
+  border-color: rgba(246, 184, 93, 0.48);
+  color: #f9c87c;
 }
 
 .gallery-card__badge {
@@ -531,25 +608,10 @@
   font-size: 0.94rem;
 }
 
-@media (max-width: 960px) {
-  .gallery-balanced-grid {
+@media (max-width: 1080px) {
+  .gallery-balanced-grid,
+  .gallery-balanced-grid[data-cols='3'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 860px) {
-  .gallery-search-input {
-    font-size: 1rem;
-  }
-
-  .gallery-filter-pill {
-    min-height: 44px;
-  }
-
-  .gallery-card__mute-btn,
-  .gallery-card__expand-chip {
-    min-width: 44px;
-    min-height: 44px;
   }
 }
 
@@ -573,12 +635,28 @@
   }
 }
 
-@media (max-width: 580px) {
-
+@media (max-width: 640px) {
   .gallery-balanced-grid,
+  .gallery-balanced-grid[data-cols='1'],
   .gallery-balanced-grid[data-cols='2'],
   .gallery-balanced-grid[data-cols='3'] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gallery-video-mosaic {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .gallery-video-mosaic .gallery-card--separated.is-landscape {
+    width: 100%;
+    max-width: 100%;
+    flex: none;
+  }
+
+  .gallery-video-mosaic .gallery-card--separated.is-portrait {
+    width: min(100%, 320px);
+    flex: none;
   }
 }
 

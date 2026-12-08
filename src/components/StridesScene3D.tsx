@@ -187,7 +187,8 @@ const StridesLogoModel: React.FC<{
  */
 const RunnerGLBModel: React.FC<{
   scrollProgressRef: React.MutableRefObject<number>;
-}> = ({ scrollProgressRef }) => {
+  isMobile: boolean;
+}> = ({ scrollProgressRef, isMobile }) => {
   const { scene, animations } = useGLTF('/models/runner-small.glb');
   const { actions, mixer } = useAnimations(animations, scene);
   const rootRef = useRef<THREE.Group>(null);
@@ -227,11 +228,11 @@ const RunnerGLBModel: React.FC<{
     const root = rootRef.current;
     if (!root) return;
 
-    const active = p >= 0.085 && p <= 0.85;
+    const active = p >= 0.085 && p <= 0.89;
     root.visible = active;
     if (!active) return;
 
-    const journeyT = THREE.MathUtils.clamp((p - 0.09) / 0.72, 0, 1);
+    const journeyT = THREE.MathUtils.clamp((p - 0.09) / 0.74, 0, 1);
     const travelZ = -1.6 - journeyT * 21.2;
     root.position.set(0, -1.34, travelZ);
 
@@ -267,7 +268,7 @@ const RunnerGLBModel: React.FC<{
         <meshBasicMaterial color="#0b0c10" transparent opacity={0.45} />
       </mesh>
       {/* Face -Z down the grand arena track toward the monumental gate */}
-      <primitive object={scene} scale={0.76} rotation={[0, Math.PI, 0]} />
+      <primitive object={scene} scale={isMobile ? 0.88 : 0.78} rotation={[0, Math.PI, 0]} />
     </group>
   );
 };
@@ -297,27 +298,27 @@ const CAM_LOOK_DESKTOP = [
   new THREE.Vector3(0, -0.05, -33.0),
 ];
 
-// Mobile portrait camera path: wide-angle 68° lens + 10m entry clearance ensures Bay 0 (#01/#02) & Bay 1 (#03/#04) appear completely inside portrait phone width
+// Mobile portrait camera path: frames runner prominently + narrower corridor plaques cleanly inside portrait width
 const CAM_POS_MOBILE = [
   new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero
-  new THREE.Vector3(0, 0.02, 2.0),         // 02 (p=0.12): Dissolving Hero transition
-  new THREE.Vector3(0.08, -0.10, 1.8),     // 03 (p=0.20): Wide vantage 10m ahead of Bay 0 (z=-8.2) -> #01, #02, #03, #04 ALL inside screen!
-  new THREE.Vector3(-0.22, -0.14, -4.4),   // 04 (p=0.38): Pass Bay 0 & Bay 1
-  new THREE.Vector3(0.22, -0.14, -9.2),    // 05 (p=0.54): Pass Bay 2 (#05/#06)
-  new THREE.Vector3(-0.20, -0.12, -13.6),  // 06 (p=0.68): Pass Bay 3 (#07/#08)
-  new THREE.Vector3(0, -0.10, -17.4),      // 07 (p=0.79): Pass Bay 4 (#09/#10) right before gate
+  new THREE.Vector3(0, 0.02, 1.5),         // 02 (p=0.12): Dissolving Hero transition
+  new THREE.Vector3(0.0, -0.10, 0.2),      // 03 (p=0.20): Runner centered + Bay 0 & Bay 1 walls fit 100% inside portrait view
+  new THREE.Vector3(-0.14, -0.14, -5.2),   // 04 (p=0.38): Pass Bay 0 & Bay 1
+  new THREE.Vector3(0.14, -0.14, -9.8),    // 05 (p=0.54): Pass Bay 2 (#05/#06)
+  new THREE.Vector3(-0.14, -0.12, -14.2),  // 06 (p=0.68): Pass Bay 3 (#07/#08)
+  new THREE.Vector3(0, -0.10, -17.8),      // 07 (p=0.79): Pass Bay 4 (#09/#10) right before gate
   new THREE.Vector3(0, -0.08, -21.0),      // 08 (p=0.88)
   new THREE.Vector3(0, -0.08, -27.2),      // 09 (p=1.00)
 ];
 
 const CAM_LOOK_MOBILE = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, 0.04, -3.5),
-  new THREE.Vector3(-0.04, -0.28, -9.0),
-  new THREE.Vector3(0.10, -0.32, -12.0),
-  new THREE.Vector3(-0.10, -0.32, -16.0),
-  new THREE.Vector3(0.08, -0.30, -19.8),
-  new THREE.Vector3(0, -0.20, -23.0),
+  new THREE.Vector3(0, 0.02, -3.5),
+  new THREE.Vector3(0.0, -0.24, -8.5),
+  new THREE.Vector3(0.06, -0.28, -12.0),
+  new THREE.Vector3(-0.06, -0.28, -16.0),
+  new THREE.Vector3(0.06, -0.26, -19.8),
+  new THREE.Vector3(0, -0.18, -23.0),
   new THREE.Vector3(0, -0.05, -26.5),
   new THREE.Vector3(0, -0.05, -33.0),
 ];
@@ -594,20 +595,22 @@ const DepartmentWallPlaque: React.FC<{
   index: number;
   position: [number, number, number];
   rotationY: number;
-}> = ({ department, index, position, rotationY }) => {
+  scale?: number;
+}> = ({ department, index, position, rotationY, scale = 1 }) => {
   const accent = department.accent_color || '#f2d06b';
   const { gl } = useThree();
-  const maxAniso = useMemo(() => Math.min(8, gl.capabilities.getMaxAnisotropy()), [gl]);
+  const maxAniso = useMemo(() => Math.min(16, gl.capabilities.getMaxAnisotropy()), [gl]);
 
   const plaqueTex = useMemo(() => {
     const c = document.createElement('canvas');
-    c.width = 1024;
-    c.height = 512;
+    c.width = 1600;
+    c.height = 800;
     const ctx = c.getContext('2d');
-    if (ctx) ctx.scale(2, 2);
+    if (ctx) ctx.scale(3.125, 3.125);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
+    tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
 
@@ -737,7 +740,7 @@ const DepartmentWallPlaque: React.FC<{
   }, [plaqueTex]);
 
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
       {/* Sleek proportioned dark titanium housing frame */}
       <mesh position={[0, 0, -0.02]}>
         <boxGeometry args={[1.62, 0.84, 0.04]} />
@@ -765,10 +768,18 @@ const ChoreographedWorld: React.FC<{
   const worldGroupRef = useRef<THREE.Group>(null);
   const fogRef = useRef<THREE.Fog>(null);
   const { camera, gl } = useThree();
-  const maxAniso = useMemo(() => Math.min(8, gl.capabilities.getMaxAnisotropy()), [gl]);
+  const maxAniso = useMemo(() => Math.min(16, gl.capabilities.getMaxAnisotropy()), [gl]);
   const desiredPos = useMemo(() => new THREE.Vector3(), []);
   const desiredLook = useMemo(() => new THREE.Vector3(), []);
-  const baseFov = isMobile ? 48 : 38;
+  const baseFov = isMobile ? 54 : 38;
+  const wallHalfW = isMobile ? 1.88 : 3.25;
+  const colHalfW = isMobile ? 1.72 : 3.06;
+  const plaqueHalfW = isMobile ? 1.46 : 2.92;
+  const railHalfW = isMobile ? 1.18 : 1.85;
+  const curbHalfW = isMobile ? 1.56 : 2.52;
+  const trackW = isMobile ? 3.12 : 5.0;
+  const archBeamW = isMobile ? 3.85 : 6.5;
+  const archGoldW = isMobile ? 2.6 : 4.2;
 
   const { trackTexture, plazaTexture, wallTexture } = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -830,30 +841,30 @@ const ChoreographedWorld: React.FC<{
     pTex.repeat.set(14, 18);
     pTex.anisotropy = maxAniso;
 
-    // Crisp high-res architectural paneled side wall texture (with anisotropic sharpness at grazing mobile angles)
+    // Crisp high-res architectural paneled side wall texture (sharp lines, zero mip-blur on grazing angles)
     const wc = document.createElement('canvas');
     wc.width = 1024;
-    wc.height = 512;
+    wc.height = 1024;
     const wctx = wc.getContext('2d');
     if (wctx) {
-      const grad = wctx.createLinearGradient(0, 0, 0, 512);
-      grad.addColorStop(0, '#212d48');
-      grad.addColorStop(0.55, '#172034');
-      grad.addColorStop(1, '#101624');
+      const grad = wctx.createLinearGradient(0, 0, 0, 1024);
+      grad.addColorStop(0, '#263452');
+      grad.addColorStop(0.55, '#1b263d');
+      grad.addColorStop(1, '#12192b');
       wctx.fillStyle = grad;
-      wctx.fillRect(0, 0, 1024, 512);
-      // Vertical titanium bay panel seams + crisp horizontal ribs
-      wctx.strokeStyle = 'rgba(148, 194, 255, 0.34)';
-      wctx.lineWidth = 4;
+      wctx.fillRect(0, 0, 1024, 1024);
+      // Crisp titanium bay panel seams + glowing architectural ribs
+      wctx.strokeStyle = 'rgba(156, 202, 255, 0.42)';
+      wctx.lineWidth = 5;
       for (let x = 0; x <= 1024; x += 256) {
         wctx.beginPath();
         wctx.moveTo(x, 0);
-        wctx.lineTo(x, 512);
+        wctx.lineTo(x, 1024);
         wctx.stroke();
       }
-      wctx.strokeStyle = 'rgba(242, 208, 107, 0.22)';
-      wctx.lineWidth = 3;
-      for (const y of [128, 384]) {
+      wctx.strokeStyle = 'rgba(242, 208, 107, 0.28)';
+      wctx.lineWidth = 4;
+      for (const y of [256, 768]) {
         wctx.beginPath();
         wctx.moveTo(0, y);
         wctx.lineTo(1024, y);
@@ -865,6 +876,9 @@ const ChoreographedWorld: React.FC<{
     wTex.wrapT = THREE.ClampToEdgeWrapping;
     wTex.repeat.set(10, 1);
     wTex.anisotropy = maxAniso;
+    wTex.minFilter = THREE.LinearFilter;
+    wTex.magFilter = THREE.LinearFilter;
+    wTex.generateMipmaps = false;
 
     return { trackTexture: trackTex, plazaTexture: pTex, wallTexture: wTex };
   }, [maxAniso]);
@@ -906,11 +920,11 @@ const ChoreographedWorld: React.FC<{
     camera.up.set(desiredPos.x * 0.02, 1, 0).normalize();
     camera.lookAt(desiredLook);
 
-    // Smoothly widen mobile FOV (48° -> 68°) when entering narrow corridor so left & right Bay 0 (#01/#02) walls fit in frame
+    // Smoothly widen mobile FOV slightly inside corridor while keeping portrait plaques razor-sharp & inside edges
     const corridorWide = THREE.MathUtils.smoothstep(p, 0.08, 0.18) * (1 - THREE.MathUtils.smoothstep(p, 0.76, 0.92));
     const rushEnvelope =
       THREE.MathUtils.smoothstep(p, 0.14, 0.4) * (1 - THREE.MathUtils.smoothstep(p, 0.74, 0.92));
-    const targetFov = baseFov + (isMobile ? corridorWide * 20.0 : rushEnvelope * 5.0);
+    const targetFov = baseFov + (isMobile ? corridorWide * 6.0 : rushEnvelope * 5.0);
     const persp = camera as THREE.PerspectiveCamera;
     if (Math.abs(persp.fov - targetFov) > 0.02) {
       persp.fov = targetFov;
@@ -922,9 +936,9 @@ const ChoreographedWorld: React.FC<{
       worldGroupRef.current.visible = p >= 0.085;
     }
     if (fogRef.current) {
-      const fogReveal = THREE.MathUtils.smoothstep(p, 0.085, 0.22);
-      fogRef.current.near = THREE.MathUtils.lerp(2.2, 16.0, fogReveal);
-      fogRef.current.far = THREE.MathUtils.lerp(6.5, 42.0, fogReveal);
+      const fogReveal = THREE.MathUtils.smoothstep(p, 0.085, 0.20);
+      fogRef.current.near = THREE.MathUtils.lerp(2.6, 24.0, fogReveal);
+      fogRef.current.far = THREE.MathUtils.lerp(8.5, 60.0, fogReveal);
     }
   });
 
@@ -945,14 +959,14 @@ const ChoreographedWorld: React.FC<{
           <meshStandardMaterial map={plazaTexture} color="#1b2234" metalness={0.42} roughness={0.5} />
         </mesh>
 
-        {/* Elevated central sprint lane deck (5.0m wide x 29m long) */}
+        {/* Elevated central sprint lane deck */}
         <mesh position={[0, -1.35, -13.0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[5.0, 29]} />
+          <planeGeometry args={[trackW, 29]} />
           <meshStandardMaterial map={trackTexture} color="#283148" metalness={0.44} roughness={0.42} />
         </mesh>
 
         {/* Primary glowing gold sprint rails */}
-        {[-1.85, 1.85].map((x) => (
+        {[-railHalfW, railHalfW].map((x) => (
           <mesh key={`rail-${x}`} position={[x, -1.32, -13.0]}>
             <boxGeometry args={[0.04, 0.04, 27.5]} />
             <meshStandardMaterial color="#f5cf60" metalness={0.86} roughness={0.22} />
@@ -960,7 +974,7 @@ const ChoreographedWorld: React.FC<{
         ))}
 
         {/* Outer sapphire track edge strips */}
-        {[-2.52, 2.52].map((x) => (
+        {[-curbHalfW, curbHalfW].map((x) => (
           <mesh key={`curb-${x}`} position={[x, -1.34, -13.0]}>
             <boxGeometry args={[0.035, 0.025, 27.5]} />
             <meshBasicMaterial color="#5898ff" />
@@ -968,12 +982,12 @@ const ChoreographedWorld: React.FC<{
         ))}
 
         {/* Architectural paneled walls enclosing both left and right sides of the 25m avenue */}
-        {[-3.25, 3.25].map((x) => (
+        {[-wallHalfW, wallHalfW].map((x) => (
           <group key={`sidewall-${x}`} position={[x, -0.25, -12.8]}>
             {/* Main paneled architectural titanium wall */}
             <mesh>
               <boxGeometry args={[0.26, 2.4, 27.6]} />
-              <meshStandardMaterial map={wallTexture} color="#232b40" metalness={0.62} roughness={0.38} />
+              <meshStandardMaterial map={wallTexture} color="#2c3754" metalness={0.58} roughness={0.35} />
             </mesh>
             {/* Top beveled cornice ledge */}
             <mesh position={[x > 0 ? -0.06 : 0.06, 1.22, 0]}>
@@ -998,16 +1012,16 @@ const ChoreographedWorld: React.FC<{
           <group key={`arch-${z}`} position={[0, 0.4, z]}>
             {/* Overhead structural steel canopy beam */}
             <mesh position={[0, 2.55, 0]}>
-              <boxGeometry args={[6.5, 0.18, 0.28]} />
+              <boxGeometry args={[archBeamW, 0.18, 0.28]} />
               <meshStandardMaterial color="#1f2739" metalness={0.76} roughness={0.32} />
             </mesh>
             {/* Warm gold keystone overhead strip */}
             <mesh position={[0, 2.44, 0]}>
-              <boxGeometry args={[4.2, 0.03, 0.08]} />
+              <boxGeometry args={[archGoldW, 0.03, 0.08]} />
               <meshBasicMaterial color="#f5d578" />
             </mesh>
             {/* Slim recessed columns flush along walls (zero occlusion of wall plaques) */}
-            {[-3.06, 3.06].map((x) => (
+            {[-colHalfW, colHalfW].map((x) => (
               <group key={`col-${z}-${x}`} position={[x, 0.45, 0]}>
                 <mesh>
                   <boxGeometry args={[0.18, 4.2, 0.24]} />
@@ -1027,13 +1041,15 @@ const ChoreographedWorld: React.FC<{
           const isLeft = idx % 2 === 0;
           const bayIndex = Math.floor(idx / 2);
           const bayZ = -8.2 - bayIndex * 3.1;
+          const yawOffset = isMobile ? 0.62 : 0.36;
           return (
             <DepartmentWallPlaque
               key={dept.id}
               department={dept}
               index={idx}
-              position={[isLeft ? -2.92 : 2.92, -0.22, bayZ]}
-              rotationY={isLeft ? Math.PI / 2 - 0.26 : -Math.PI / 2 + 0.26}
+              position={[isLeft ? -plaqueHalfW : plaqueHalfW, isMobile ? -0.16 : -0.22, bayZ]}
+              rotationY={isLeft ? Math.PI / 2 - yawOffset : -Math.PI / 2 + yawOffset}
+              scale={isMobile ? 0.78 : 1}
             />
           );
         })}
@@ -1050,7 +1066,9 @@ const ChoreographedWorld: React.FC<{
           />
         </points>
 
-        <RunnerGLBModel scrollProgressRef={scrollProgressRef} />
+        <Suspense fallback={null}>
+          <RunnerGLBModel scrollProgressRef={scrollProgressRef} isMobile={isMobile} />
+        </Suspense>
         <MechanicalGate3D scrollProgressRef={scrollProgressRef} />
       </group>
 
@@ -1171,8 +1189,8 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   return (
     <CanvasErrorBoundary onError={onModelError}>
       <Canvas
-        dpr={isMobile ? [1, 1.5] : [1, 1.75]}
-        camera={{ position: [0, 0, 3.2], fov: isMobile ? 48 : 38, near: 0.1, far: 75 }}
+        dpr={isMobile ? [1.25, 2] : [1, 2]}
+        camera={{ position: [0, 0, 3.2], fov: isMobile ? 54 : 38, near: 0.1, far: 75 }}
         frameloop={frameloop}
         gl={{ antialias: true, powerPreference: 'default', alpha: true }}
         onCreated={({ gl, invalidate }) => {

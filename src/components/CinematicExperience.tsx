@@ -46,15 +46,13 @@ function computeSideCaption(
 
 function checkWebGLAndDevice(): boolean {
   if (typeof window === 'undefined') return false;
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  if (nav.deviceMemory && nav.deviceMemory <= 2) return false;
-  if (nav.hardwareConcurrency && nav.hardwareConcurrency <= 2) return false;
   try {
     const canvas = document.createElement('canvas');
     if (!window.WebGLRenderingContext) return false;
     const gl =
-      canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true }) ||
-      canvas.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+      canvas.getContext('webgl2') ||
+      canvas.getContext('webgl') ||
+      canvas.getContext('experimental-webgl');
     return Boolean(gl);
   } catch {
     return false;
@@ -76,6 +74,7 @@ export const CinematicExperience: React.FC = () => {
   );
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const lenisRef = useRef<Lenis | null>(null);
   const lastWidthRef = useRef<number>(typeof window !== 'undefined' ? window.innerWidth : 1280);
   const scrollProgressRef = useRef<number>(0);
 
@@ -376,6 +375,7 @@ export const CinematicExperience: React.FC = () => {
       smoothWheel: true,
       autoRaf: false,
     });
+    lenisRef.current = lenis;
 
     lenis.on('scroll', ScrollTrigger.update);
     const tickLenis = (time: number) => lenis.raf(time * 1000);
@@ -384,14 +384,14 @@ export const CinematicExperience: React.FC = () => {
 
     const st = wrapper
       ? ScrollTrigger.create({
-          trigger: wrapper,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => applyScrollVisuals(self.progress),
-          onRefresh: syncFromScrollY,
-        })
+        trigger: wrapper,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: true,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => applyScrollVisuals(self.progress),
+        onRefresh: syncFromScrollY,
+      })
       : null;
 
     syncFromScrollY();
@@ -400,16 +400,22 @@ export const CinematicExperience: React.FC = () => {
       st?.kill();
       gsap.ticker.remove(tickLenis);
       lenis.destroy();
+      lenisRef.current = null;
     };
   }, [isMobile, reducedMotion, applyScrollVisuals]);
 
   const scrollToDepartments = () => {
+    ScrollTrigger.refresh();
     const target = document.getElementById('departments-heading') || document.getElementById('departments');
     if (!target) return;
     const capsule = document.querySelector('.nav-capsule');
     const offset = capsule ? Math.ceil(capsule.getBoundingClientRect().bottom + 20) : 96;
     const top = Math.max(0, Math.round(target.getBoundingClientRect().top + (window.scrollY || 0) - offset));
-    window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
+    if (lenisRef.current && !reducedMotion) {
+      lenisRef.current.scrollTo(top, { duration: 1.0 });
+    } else {
+      window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
+    }
   };
 
   const handleScrollDown = () => {

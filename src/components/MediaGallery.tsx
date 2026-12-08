@@ -37,7 +37,14 @@ const GeneralVideoCard: React.FC<GeneralVideoCardProps> = ({ item, meta, onExpan
   const playerKey = `gallery:${item.id}`;
   const [isPlaying, setIsPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [naturalDims, setNaturalDims] = useState<{ w: number; h: number } | null>(null);
   const parsed = useMemo(() => parseVideoUrl(item.url), [item.url]);
+  const isPortrait = naturalDims ? naturalDims.h > naturalDims.w : meta.aspectHint === 'portrait';
+  const frameAspect = naturalDims
+    ? `${naturalDims.w} / ${naturalDims.h}`
+    : meta.aspectHint === 'portrait'
+    ? '9 / 16'
+    : '16 / 9';
 
   useEffect(() => {
     registerManagedVideo(playerKey, videoRef.current);
@@ -66,120 +73,125 @@ const GeneralVideoCard: React.FC<GeneralVideoCardProps> = ({ item, meta, onExpan
     );
 
     obs.observe(video);
-  document.addEventListener('visibilitychange', handleVis);
-  return () => {
-    obs.disconnect();
-    document.removeEventListener('visibilitychange', handleVis);
+    document.addEventListener('visibilitychange', handleVis);
+    return () => {
+      obs.disconnect();
+      document.removeEventListener('visibilitychange', handleVis);
+    };
+  }, []);
+
+  if (!parsed) return null;
+
+  const togglePlay = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      pauseOtherManagedVideos(playerKey);
+      video.play().catch(() => { });
+    } else {
+      video.pause();
+    }
   };
-}, []);
 
-if (!parsed) return null;
+  const toggleMute = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    if (videoRef.current) videoRef.current.muted = nextMuted;
+  };
 
-const togglePlay = () => {
-  const video = videoRef.current;
-  if (!video) return;
-  if (video.paused) {
-    pauseOtherManagedVideos(playerKey);
-    video.play().catch(() => { });
-  } else {
-    video.pause();
-  }
-};
-
-const toggleMute = (e: React.MouseEvent) => {
-  e.stopPropagation();
-  const nextMuted = !muted;
-  setMuted(nextMuted);
-  if (videoRef.current) videoRef.current.muted = nextMuted;
-};
-
-return (
-  <figure className="gallery-card gallery-card--separated">
-    <div className="gallery-card__frame gallery-card__frame--video">
-      <span className="gallery-card__badge">
-        <Film size={11} aria-hidden="true" />
-        <span>{meta.badge}</span>
-      </span>
-
-      {parsed.kind === 'direct' ? (
-        <>
-          <video
-            ref={videoRef}
-            src={parsed.embedUrl}
-            muted={muted}
-            playsInline
-            preload="metadata"
-            aria-label={meta.title}
-            className="gallery-card__video-el"
-            onClick={togglePlay}
-            onLoadedMetadata={(e) => {
-              const el = e.currentTarget;
-              if (el.currentTime < 0.1 && el.duration > 1.5) {
-                try {
-                  el.currentTime = 0.65;
-                } catch {
-                  // Ignore seek restriction
+  return (
+    <figure className={`gallery-card gallery-card--separated ${isPortrait ? 'is-portrait' : 'is-landscape'}`}>
+      <div
+        className={`gallery-card__frame gallery-card__frame--video ${isPortrait ? 'is-portrait' : 'is-landscape'}`}
+        style={parsed.kind === 'direct' ? { aspectRatio: frameAspect } : undefined}
+      >
+        {parsed.kind === 'direct' ? (
+          <>
+            <video
+              ref={videoRef}
+              src={parsed.embedUrl}
+              muted={muted}
+              playsInline
+              preload="metadata"
+              aria-label={meta.title}
+              className="gallery-card__video-el"
+              onClick={togglePlay}
+              onLoadedMetadata={(e) => {
+                const el = e.currentTarget;
+                if (el.videoWidth > 0 && el.videoHeight > 0) {
+                  setNaturalDims({ w: el.videoWidth, h: el.videoHeight });
                 }
-              }
-            }}
-            onPlay={() => {
-              pauseOtherManagedVideos(playerKey);
-              setIsPlaying(true);
-            }}
-            onPause={() => setIsPlaying(false)}
-            onEnded={() => setIsPlaying(false)}
-          />
+                if (el.currentTime < 0.1 && el.duration > 1.5) {
+                  try {
+                    el.currentTime = 0.65;
+                  } catch {
+                    // Ignore seek restriction
+                  }
+                }
+              }}
+              onPlay={() => {
+                pauseOtherManagedVideos(playerKey);
+                setIsPlaying(true);
+              }}
+              onPause={() => setIsPlaying(false)}
+              onEnded={() => setIsPlaying(false)}
+            />
 
-          <button
-            type="button"
-            className={`gallery-video-play-overlay ${isPlaying ? 'is-playing' : ''}`}
-            onClick={togglePlay}
-            aria-label={isPlaying ? `Pause ${meta.title}` : `Play ${meta.title}`}
-          >
-            {isPlaying ? <Pause size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
-          </button>
-
-          <div className="gallery-card__top-controls">
             <button
               type="button"
-              className="gallery-card__mute-btn"
-              onClick={toggleMute}
-              aria-label={muted ? `Unmute ${meta.title}` : `Mute ${meta.title}`}
-              title={muted ? 'Unmute video' : 'Mute video'}
+              className={`gallery-video-play-overlay ${isPlaying ? 'is-playing' : ''}`}
+              onClick={togglePlay}
+              aria-label={isPlaying ? `Pause ${meta.title}` : `Play ${meta.title}`}
             >
-              {muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+              {isPlaying ? <Pause size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
             </button>
-          </div>
-        </>
-      ) : (
-        <iframe
-          src={parsed.embedUrl}
-          title={meta.title}
-          loading="lazy"
-          allow="encrypted-media; picture-in-picture"
-          allowFullScreen
-          className="gallery-card__video-el"
-        />
-      )}
-    </div>
 
-    {/* Title & caption placed cleanly OUTSIDE the video so important visual content is never covered */}
-    <figcaption className="gallery-card__caption-footer">
-      <div className="gallery-card__title-group">
-        <h4 className="gallery-card__title">{meta.title}</h4>
-        {meta.description && <p className="gallery-card__desc">{meta.description}</p>}
+            <div className="gallery-card__top-controls">
+              <button
+                type="button"
+                className="gallery-card__mute-btn"
+                onClick={toggleMute}
+                aria-label={muted ? `Unmute ${meta.title}` : `Mute ${meta.title}`}
+                title={muted ? 'Unmute video' : 'Mute video'}
+              >
+                {muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+              </button>
+            </div>
+          </>
+        ) : (
+          <iframe
+            src={parsed.embedUrl}
+            title={meta.title}
+            loading="lazy"
+            allow="encrypted-media; picture-in-picture"
+            allowFullScreen
+            className="gallery-card__video-el"
+          />
+        )}
       </div>
-      <button
-        type="button"
-        className="gallery-card__expand-chip"
-        onClick={onExpand}
-        aria-label={`Open ${meta.title} in fullscreen viewer`}
-      >
-        <Maximize2 size={12} aria-hidden="true" />
-        <span>Theater</span>
-      </button>
-    </figcaption>
-  </figure>
+
+      {/* Title & caption placed cleanly OUTSIDE the video so important visual content is never covered */}
+      <figcaption className="gallery-card__caption-footer">
+        <div className="gallery-card__title-group">
+          <span className="gallery-card__caption-badge">
+            <Film size={11} aria-hidden="true" />
+            <span>{meta.badge}</span>
+          </span>
+          <h4 className="gallery-card__title">{meta.title}</h4>
+          {meta.description && <p className="gallery-card__desc">{meta.description}</p>}
+        </div>
+        <button
+          type="button"
+          className="gallery-card__expand-chip"
+          onClick={onExpand}
+          aria-label={`Open ${meta.title} in fullscreen viewer`}
+        >
+          <Maximize2 size={12} aria-hidden="true" />
+          <span>Theater</span>
+        </button>
+      </figcaption>
+    </figure>
   );
 };
 
@@ -197,6 +209,11 @@ export const MediaGallery: React.FC = () => {
       publishedMedia
         .filter(isValidMediaItem)
         .filter((item) => !isDepartmentVideoItem(item)),
+    [publishedMedia]
+  );
+
+  const departmentVideoCount = useMemo(
+    () => publishedMedia.filter(isValidMediaItem).filter(isDepartmentVideoItem).length,
     [publishedMedia]
   );
 
@@ -304,6 +321,22 @@ export const MediaGallery: React.FC = () => {
           </div>
 
           <div className="gallery-toolbar">
+            {departmentVideoCount > 0 && (
+              <a
+                href="#dept-spotlight-heading"
+                className="gallery-spotlight-link"
+                onClick={(e) => {
+                  const target = document.getElementById('dept-spotlight-heading');
+                  if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+              >
+                <Film size={14} aria-hidden="true" />
+                <span>Department Videos ({departmentVideoCount})</span>
+              </a>
+            )}
             <div className="gallery-search-wrap">
               <Search size={15} className="gallery-search-icon" aria-hidden="true" />
               <label htmlFor="gallery-search-input" className="sr-only">
@@ -379,10 +412,7 @@ export const MediaGallery: React.FC = () => {
                   </span>
                 </div>
 
-                <div
-                  className="gallery-balanced-grid"
-                  data-cols={generalVideos.length === 1 ? '1' : generalVideos.length === 2 || generalVideos.length === 4 ? '2' : '3'}
-                >
+                <div className="gallery-video-mosaic">
                   {generalVideos.map((vid) => (
                     <GeneralVideoCard
                       key={vid.id}
@@ -424,18 +454,18 @@ export const MediaGallery: React.FC = () => {
                           <img
                             src={item.url}
                             alt={meta.title}
-                            loading="lazy"
+                            loading="eager"
                             decoding="async"
                             className={`gallery-card__img ${isPoster ? 'is-poster' : ''}`}
                           />
-                          <span className={`gallery-card__badge ${meta.isArchive ? 'is-archive' : ''}`}>
-                            <ImageIcon size={11} aria-hidden="true" />
-                            <span>{meta.badge}</span>
-                          </span>
                         </button>
 
                         <figcaption className="gallery-card__caption-footer">
                           <div className="gallery-card__title-group">
+                            <span className={`gallery-card__caption-badge ${meta.isArchive ? 'is-archive' : ''}`}>
+                              <ImageIcon size={11} aria-hidden="true" />
+                              <span>{meta.badge}</span>
+                            </span>
                             <h4 className="gallery-card__title">{meta.title}</h4>
                             {meta.description && <p className="gallery-card__desc">{meta.description}</p>}
                           </div>
