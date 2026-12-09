@@ -9,6 +9,47 @@ function applyAutoOptimization(secureUrl: string, resourceType: string): string 
 }
 
 /**
+ * Serves a sized Cloudinary image variant without altering non-Cloudinary URLs.
+ */
+export function getResponsiveImageUrl(url: string, width: number): string {
+  const trimmed = url.trim();
+  if (!trimmed.includes('res.cloudinary.com/') || !trimmed.includes('/image/upload/')) {
+    return trimmed;
+  }
+  const [prefix, rest] = trimmed.split('/image/upload/');
+  const cleaned = rest.replace(/^[^/]*f_auto[^/]*\//, '').replace(/^w_\d+[^/]*\//, '');
+  return `${prefix}/image/upload/w_${width},c_limit,f_auto,q_auto/${cleaned}`;
+}
+
+/**
+ * Generates a lightweight JPG preview frame for Cloudinary videos so initial page load fetches 0 MB of MP4 data.
+ */
+export function getVideoPosterUrl(url: string, width = 720): string | undefined {
+  const trimmed = url.trim();
+  if (!trimmed.includes('res.cloudinary.com/') || !trimmed.includes('/video/upload/')) {
+    return undefined;
+  }
+  const [prefix, rest] = trimmed.split('/video/upload/');
+  const cleaned = rest
+    .replace(/^[^/]*(?:f_auto|vc_|so_|w_|q_)[^/]*\//, '')
+    .replace(/\.(mp4|webm|mov|m4v)(\?.*)?$/i, '.jpg');
+  return `${prefix}/video/upload/so_0.7,w_${width},c_limit,f_auto,q_auto/${cleaned}`;
+}
+
+/**
+ * Forces H.264 MP4 web-friendly streaming compression for Cloudinary-hosted videos.
+ */
+export function getOptimizedVideoUrl(url: string, maxWidth = 720): string {
+  const trimmed = url.trim();
+  if (!trimmed.includes('res.cloudinary.com/') || !trimmed.includes('/video/upload/')) {
+    return trimmed;
+  }
+  const [prefix, rest] = trimmed.split('/video/upload/');
+  const cleaned = rest.replace(/^[^/]*(?:f_mp4|vc_|w_|q_)[^/]*\//, '');
+  return `${prefix}/video/upload/f_mp4,vc_h264,q_auto:good,w_${maxWidth},c_limit/${cleaned}`;
+}
+
+/**
  * Upload an image or video directly to Cloudinary using an unsigned preset.
  */
 export async function uploadToCloudinary(

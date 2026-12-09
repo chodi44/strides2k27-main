@@ -11,20 +11,27 @@ export const Header: React.FC = () => {
   const isHome = location.pathname === '/';
 
   useEffect(() => {
+    let rafId = 0;
     const updateProgress = () => {
+      rafId = 0;
       const doc = document.documentElement;
       const max = doc.scrollHeight - window.innerHeight;
-      const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
       if (progressBarRef.current) {
-        progressBarRef.current.style.width = `${pct.toFixed(1)}%`;
+        progressBarRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
       }
     };
+    const scheduleProgress = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(updateProgress);
+    };
     updateProgress();
-    window.addEventListener('scroll', updateProgress, { passive: true });
-    window.addEventListener('resize', updateProgress, { passive: true });
+    window.addEventListener('scroll', scheduleProgress, { passive: true });
+    window.addEventListener('resize', scheduleProgress, { passive: true });
     return () => {
-      window.removeEventListener('scroll', updateProgress);
-      window.removeEventListener('resize', updateProgress);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleProgress);
+      window.removeEventListener('resize', scheduleProgress);
     };
   }, [location.pathname]);
 
@@ -49,13 +56,19 @@ export const Header: React.FC = () => {
         >
           <span className="university-logo-plate university-logo-plate--cobranded">
             <img
-              src="/assets/pragati-university-logo.png"
+              src="/assets/pragati-university-logo.webp"
               alt={`${festivalInfo.university_name} official logo`}
+              width={126}
+              height={30}
+              decoding="async"
             />
             <span className="brand-divider" aria-hidden="true" />
             <img
-              src="/assets/pathub-logo.png"
+              src="/assets/pathub-logo.webp"
               alt="PATHUB — Pragati Advanced Technology Hub logo"
+              width={117}
+              height={30}
+              decoding="async"
             />
           </span>
         </Link>
@@ -85,7 +98,7 @@ export const Header: React.FC = () => {
 
         {/* Thin scroll-progress line along the lower edge of the dock */}
         <div className="nav-dock-progress" aria-hidden="true">
-          <div ref={progressBarRef} className="nav-dock-progress__bar" style={{ width: '0%' }} />
+          <div ref={progressBarRef} className="nav-dock-progress__bar" style={{ transform: 'scaleX(0)' }} />
         </div>
       </div>
 

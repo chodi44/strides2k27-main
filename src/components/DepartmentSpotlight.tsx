@@ -19,6 +19,7 @@ import {
   resolveGalleryMeta,
 } from '../lib/gallery';
 import { parseVideoUrl } from '../lib/validators';
+import { getOptimizedVideoUrl, getVideoPosterUrl } from '../lib/cloudinary';
 import type { MediaItem } from '../types/festival';
 
 interface SpotlightCardPlayerProps {
@@ -35,59 +36,82 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
   title,
   festivalName,
   departmentName,
-  aspectHint,
   onOpenFullscreen,
 }) => {
+  const mediaContainerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerKey = `spotlight:${item.id}`;
+  const [isActivated, setIsActivated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [naturalDims, setNaturalDims] = useState<{ w: number; h: number } | null>(null);
+  const [muted, setMuted] = useState(true);
   const parsed = useMemo(() => parseVideoUrl(item.url), [item.url]);
-  const isPortrait = naturalDims ? naturalDims.h > naturalDims.w : aspectHint === 'portrait';
-  const frameAspect = naturalDims
-    ? `${naturalDims.w} / ${naturalDims.h}`
-    : aspectHint === 'portrait'
-    ? '9 / 16'
-    : '16 / 9';
+  const posterUrl = useMemo(
+    () => (parsed?.kind === 'direct' ? getVideoPosterUrl(parsed.embedUrl, 720) : undefined),
+    [parsed]
+  );
+  const optimizedVideoUrl = useMemo(
+    () => (parsed?.kind === 'direct' ? getOptimizedVideoUrl(parsed.embedUrl, 720) : undefined),
+    [parsed]
+  );
 
-  useEffect(() => {
-    registerManagedVideo(playerKey, videoRef.current);
-    return () => registerManagedVideo(playerKey, null);
-  }, [playerKey, item.url]);
-
-  // Pause automatically when scrolled off screen or tab backgrounded
-  useEffect(() => {
+  const releaseVideo = useCallback(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (video) {
+      if (!video.paused) video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    setIsPlaying(false);
+    setIsActivated(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isActivated || !videoRef.current) {
+      registerManagedVideo(playerKey, null);
+      return;
+    }
+    registerManagedVideo(playerKey, videoRef.current, releaseVideo);
+    return () => registerManagedVideo(playerKey, null);
+  }, [isActivated, playerKey, releaseVideo]);
+
+  // Pause and release hardware video buffers automatically when scrolled out of view or tab backgrounded
+  useEffect(() => {
+    const container = mediaContainerRef.current;
+    if (!container || !isActivated) return;
 
     const onVis = () => {
-      if (document.hidden && !video.paused) {
-        video.pause();
+      if (document.hidden) {
+        releaseVideo();
       }
     };
 
     const obs = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (!entry?.isIntersecting && !video.paused) {
-          video.pause();
+        if (!entry?.isIntersecting) {
+          releaseVideo();
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
 
-    obs.observe(video);
+    obs.observe(container);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       obs.disconnect();
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, []);
+  }, [isActivated, releaseVideo]);
 
   if (!parsed) return null;
 
   const togglePlay = () => {
+    if (!isActivated) {
+      pauseOtherManagedVideos(playerKey);
+      setIsActivated(true);
+      setIsPlaying(true);
+      return;
+    }
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
@@ -106,42 +130,65 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
   };
 
   return (
-    <article className={`spotlight-card ${isPortrait ? 'is-portrait' : 'is-landscape'}`}>
-      <div
-        className={`spotlight-card__media ${isPortrait ? 'is-portrait' : 'is-landscape'}`}
-        style={parsed.kind === 'direct' ? { aspectRatio: frameAspect } : undefined}
-      >
+    <article className="spotlight-card">
+      <div ref={mediaContainerRef} className="spotlight-card__media">
         {parsed.kind === 'direct' ? (
           <>
-            <video
-              ref={videoRef}
-              src={parsed.embedUrl}
-              muted={muted}
-              playsInline
-              preload="metadata"
-              aria-label={`${festivalName} — ${title}`}
-              className="spotlight-card__video"
-              onClick={togglePlay}
-              onLoadedMetadata={(e) => {
-                const el = e.currentTarget;
-                if (el.videoWidth > 0 && el.videoHeight > 0) {
-                  setNaturalDims({ w: el.videoWidth, h: el.videoHeight });
-                }
-                if (el.currentTime < 0.1 && el.duration > 1.5) {
-                  try {
-                    el.currentTime = 0.65;
-                  } catch {
-                    // Ignore seek restriction
+            {isActivated ? (
+              <video
+                ref={videoRef}
+                src={optimizedVideoUrl}
+                poster={posterUrl}
+                muted={muted}
+                playsInline
+                autoPlay
+                preload="auto"
+                aria-label={`${festivalName} — ${title}`}
+                className="spotlight-card__video"
+                onClick={togglePlay}
+                onPlay={() => {
+                  pauseOtherManagedVideos(playerKey);
+                  setIsPlaying(true);
+                }}
+                onPause={() => setIsPlaying(false)}
+                onEnded={() => setIsPlaying(false)}
+              />
+            ) : (
+              <div
+                className="spotlight-card__poster-wrap"
+                onClick={togglePlay}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    togglePlay();
                   }
-                }
-              }}
-              onPlay={() => {
-                pauseOtherManagedVideos(playerKey);
-                setIsPlaying(true);
-              }}
-              onPause={() => setIsPlaying(false)}
-              onEnded={() => setIsPlaying(false)}
-            />
+                }}
+                aria-label={`Play ${title}`}
+              >
+                {posterUrl ? (
+                  <img
+                    src={posterUrl}
+                    alt={`${festivalName} — ${title} preview`}
+                    loading="lazy"
+                    decoding="async"
+                    width={405}
+                    height={720}
+                    className="spotlight-card__poster-img"
+                  />
+                ) : (
+                  <video
+                    src={optimizedVideoUrl}
+                    muted
+                    playsInline
+                    preload="none"
+                    aria-hidden="true"
+                    className="spotlight-card__video"
+                  />
+                )}
+              </div>
+            )}
 
             <button
               type="button"

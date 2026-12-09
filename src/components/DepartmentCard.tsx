@@ -2,6 +2,7 @@ import React from 'react';
 import { ExternalLink, Clock3 } from 'lucide-react';
 import type { Department } from '../types/festival';
 import { isValidHttpUrl } from '../lib/validators';
+import { getResponsiveImageUrl } from '../lib/cloudinary';
 import { DepartmentArtwork } from './DepartmentArtwork';
 
 interface DepartmentCardProps {
@@ -13,7 +14,7 @@ interface DepartmentCardProps {
   variant?: 'panorama' | 'grid';
 }
 
-export const DepartmentCard: React.FC<DepartmentCardProps> = ({
+export const DepartmentCard: React.FC<DepartmentCardProps> = React.memo(({
   department,
   index,
   isCentered = false,
@@ -23,6 +24,12 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
 }) => {
   const hasValidWebsite = isValidHttpUrl(department.website_url);
   const accent = department.accent_color || '#d4af37';
+  const coverSrc = department.cover_image_url
+    ? getResponsiveImageUrl(department.cover_image_url, 720)
+    : null;
+  const logoSrc = department.logo_url
+    ? getResponsiveImageUrl(department.logo_url, 160)
+    : null;
 
   return (
     <article
@@ -37,10 +44,12 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
       aria-label={`${department.festival_name} — ${department.department_name}`}
     >
       <div className="dept-card__cover">
-        {department.cover_image_url ? (
+        {coverSrc ? (
           <img
-            src={department.cover_image_url}
+            src={coverSrc}
             alt={`${department.festival_name} cover`}
+            width={400}
+            height={208}
             loading="lazy"
             decoding="async"
             className="dept-card__cover-img"
@@ -56,11 +65,13 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
           {String(index + 1).padStart(2, '0')}
         </span>
 
-        {department.logo_url && (
+        {logoSrc && (
           <div className="dept-card__logo-wrap">
             <img
-              src={department.logo_url}
+              src={logoSrc}
               alt={`${department.festival_name} logo`}
+              width={46}
+              height={46}
               loading="lazy"
               decoding="async"
               className="dept-card__logo-img"
@@ -100,4 +111,4 @@ export const DepartmentCard: React.FC<DepartmentCardProps> = ({
       </div>
     </article>
   );
-};
+});

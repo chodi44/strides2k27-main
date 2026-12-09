@@ -21,7 +21,7 @@ const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
     id: 'krishna-rao',
     name: 'Dr. P. Krishna Rao',
     role: 'Chairman',
-    photo: '/assets/leadership/Dr-P-Krishna-Rao-Chairman.png',
+    photo: '/assets/leadership/Dr-P-Krishna-Rao-Chairman.webp',
     photoPosition: 'center 15%',
     bio: 'Dr. P. Krishna Rao serves as Chairman and chief mentor of the Pragati group of educational institutions. His work focuses on academic quality, institutional development, and student welfare.',
   },
@@ -29,7 +29,7 @@ const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
     id: 'haranatha-babu',
     name: 'Mr. M. V. Haranatha Babu',
     role: 'Director (Management)',
-    photo: '/assets/leadership/Mr-M-V-Haranatha-Babu-Director-Management.jpg',
+    photo: '/assets/leadership/Mr-M-V-Haranatha-Babu-Director-Management.webp',
     photoPosition: 'center 15%',
     bio: 'Mr. M. V. Haranatha Babu supports institutional management and student development. He encourages curiosity, dialogue, and the exchange of ideas as part of the learning experience.',
   },
@@ -37,7 +37,7 @@ const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
     id: 'satish',
     name: 'Mr. M. Satish',
     role: 'Vice President',
-    photo: '/assets/leadership/Mr-M-Satish-Vice-President.jpg',
+    photo: '/assets/leadership/Mr-M-Satish-Vice-President.webp',
     photoPosition: 'center 15%',
     bio: 'Mr. M. Satish supports the growth of Pragati Educational Institutions and its student community. His message emphasises education that inspires, shared responsibility, and continued institutional progress.',
   },
@@ -45,7 +45,7 @@ const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
     id: 'satyanarayana',
     name: 'Dr. K. Satyanarayana',
     role: 'Director (Academics)',
-    photo: '/assets/leadership/Dr-K-Satyanarayana-Director-Academics.jpeg',
+    photo: '/assets/leadership/Dr-K-Satyanarayana-Director-Academics.webp',
     photoPosition: 'center 18%',
     bio: 'Dr. K. Satyanarayana brings teaching, industry, and academic leadership experience to his role. His background includes electrical and electronics engineering, with research interests in power electronic drives and control techniques.',
   },
@@ -53,7 +53,7 @@ const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
     id: 'naresh',
     name: 'Dr. G. Naresh',
     role: 'Principal',
-    photo: '/assets/leadership/Dr-G-Naresh-Principal.jpeg',
+    photo: '/assets/leadership/Dr-G-Naresh-Principal.webp',
     photoPosition: '56% 18%',
     bio: 'Dr. G. Naresh combines academic leadership with teaching and research in electrical and electronics engineering. His research interests include power systems, evolutionary computing, and energy management.',
   },
@@ -118,6 +118,8 @@ export const LeadershipSection: React.FC<LeadershipSectionProps> = ({ standalone
                 <img
                   src={leader.photo}
                   alt={`${leader.name}, ${leader.role}`}
+                  width={365}
+                  height={400}
                   loading="lazy"
                   decoding="async"
                   className="leader-card__img"

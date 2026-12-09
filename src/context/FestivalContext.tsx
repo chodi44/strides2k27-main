@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { Announcement, Coordinator, Department, FestivalInfo, MediaItem } from '../types/festival';
 import {
   SEED_ANNOUNCEMENTS,
@@ -71,25 +71,52 @@ function readLocalJson<T>(key: string, fallback: T): T {
   }
 }
 
+const PUBLIC_CACHE_KEY = 'strides_2k27_public_cache_v1';
+const PUBLIC_CACHE_TTL_MS = 90_000;
+
+interface PublicCachePayload {
+  ts: number;
+  info: FestivalInfo;
+  depts: Department[];
+  media: MediaItem[];
+  announcements: Announcement[];
+  coordinators: Coordinator[];
+}
+
+function readPublicCache(): PublicCachePayload | null {
+  try {
+    const raw = sessionStorage.getItem(PUBLIC_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PublicCachePayload;
+    if (!parsed || typeof parsed.ts !== 'number') return null;
+    if (Date.now() - parsed.ts > PUBLIC_CACHE_TTL_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isDemoMode = !isSupabaseConfigured;
+  const cachedPublic = useMemo(() => (isDemoMode ? null : readPublicCache()), [isDemoMode]);
+  const inFlightFetchRef = useRef<Promise<void> | null>(null);
 
   const [festivalInfo, setFestivalInfo] = useState<FestivalInfo>(() =>
-    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.info, SEED_FESTIVAL_INFO) : SEED_FESTIVAL_INFO
+    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.info, SEED_FESTIVAL_INFO) : cachedPublic?.info || SEED_FESTIVAL_INFO
   );
   const [departments, setDepartments] = useState<Department[]>(() =>
-    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.depts, SEED_DEPARTMENTS) : SEED_DEPARTMENTS
+    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.depts, SEED_DEPARTMENTS) : cachedPublic?.depts || SEED_DEPARTMENTS
   );
   const [mediaItems, setMediaItems] = useState<MediaItem[]>(() =>
-    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.media, SEED_MEDIA) : SEED_MEDIA
+    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.media, SEED_MEDIA) : cachedPublic?.media || SEED_MEDIA
   );
   const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
-    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.announcements, SEED_ANNOUNCEMENTS) : SEED_ANNOUNCEMENTS
+    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.announcements, SEED_ANNOUNCEMENTS) : cachedPublic?.announcements || SEED_ANNOUNCEMENTS
   );
   const [coordinators, setCoordinators] = useState<Coordinator[]>(() =>
-    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.coordinators, SEED_COORDINATORS) : SEED_COORDINATORS
+    isDemoMode ? readLocalJson(DEMO_STORAGE_KEYS.coordinators, SEED_COORDINATORS) : cachedPublic?.coordinators || SEED_COORDINATORS
   );
-  const [loading, setLoading] = useState<boolean>(!isDemoMode);
+  const [loading, setLoading] = useState<boolean>(!isDemoMode && !cachedPublic);
 
   const [adminUser, setAdminUser] = useState<AdminUser | null>(() => {
     if (isDemoMode) {
@@ -123,56 +150,79 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return true;
   }, []);
 
-  const fetchSupabaseData = useCallback(async () => {
+  const fetchSupabaseData = useCallback(async (force = false) => {
     if (!supabase) return;
-    setLoading(true);
-    try {
-      const [infoRes, deptRes, mediaRes, annRes, coordRes] = await Promise.all([
-        supabase.from('festival_info').select('*').eq('id', 'strides-2k27').maybeSingle(),
-        supabase.from('departments').select('*').order('display_order', { ascending: true }),
-        supabase.from('media_items').select('*').order('display_order', { ascending: true }),
-        supabase.from('announcements').select('*').order('display_order', { ascending: true }),
-        supabase.from('coordinators').select('*').order('display_order', { ascending: true }),
-      ]);
-
-      if (infoRes.data) {
-        setFestivalInfo(infoRes.data as FestivalInfo);
-      }
-      if (deptRes.data && deptRes.data.length > 0) {
-        setDepartments(deptRes.data as Department[]);
-      }
-      if (mediaRes.data) {
-        setMediaItems(mediaRes.data as MediaItem[]);
-      }
-      if (annRes.data) {
-        setAnnouncements(annRes.data as Announcement[]);
-      }
-      if (coordRes.data) {
-        setCoordinators(coordRes.data as Coordinator[]);
-      }
-    } finally {
+    if (!force && readPublicCache()) {
       setLoading(false);
+      return;
     }
+    if (inFlightFetchRef.current) {
+      return inFlightFetchRef.current;
+    }
+
+    const run = (async () => {
+      setLoading(true);
+      try {
+        const [infoRes, deptRes, mediaRes, annRes, coordRes] = await Promise.all([
+          supabase.from('festival_info').select('*').eq('id', 'strides-2k27').maybeSingle(),
+          supabase.from('departments').select('*').order('display_order', { ascending: true }),
+          supabase.from('media_items').select('*').order('display_order', { ascending: true }),
+          supabase.from('announcements').select('*').order('display_order', { ascending: true }),
+          supabase.from('coordinators').select('*').order('display_order', { ascending: true }),
+        ]);
+
+        const nextInfo = (infoRes.data as FestivalInfo) || SEED_FESTIVAL_INFO;
+        const nextDepts =
+          deptRes.data && deptRes.data.length > 0 ? (deptRes.data as Department[]) : SEED_DEPARTMENTS;
+        const nextMedia = (mediaRes.data as MediaItem[]) || [];
+        const nextAnns = (annRes.data as Announcement[]) || [];
+        const nextCoords = (coordRes.data as Coordinator[]) || [];
+
+        if (infoRes.data) setFestivalInfo(nextInfo);
+        if (deptRes.data && deptRes.data.length > 0) setDepartments(nextDepts);
+        if (mediaRes.data) setMediaItems(nextMedia);
+        if (annRes.data) setAnnouncements(nextAnns);
+        if (coordRes.data) setCoordinators(nextCoords);
+
+        try {
+          const payload: PublicCachePayload = {
+            ts: Date.now(),
+            info: nextInfo,
+            depts: nextDepts,
+            media: nextMedia,
+            announcements: nextAnns,
+            coordinators: nextCoords,
+          };
+          sessionStorage.setItem(PUBLIC_CACHE_KEY, JSON.stringify(payload));
+        } catch {
+          // Ignore storage quota restrictions
+        }
+      } finally {
+        setLoading(false);
+        inFlightFetchRef.current = null;
+      }
+    })();
+
+    inFlightFetchRef.current = run;
+    return run;
   }, []);
 
   useEffect(() => {
     if (isDemoMode || !supabase) return;
 
-    fetchSupabaseData();
+    fetchSupabaseData(false);
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      const user = data.session?.user;
-      if (user && user.email) {
-        await verifySupabaseAdmin(user.id, user.email);
-      }
-      setAuthLoading(false);
-    });
-
-    const { data: authSub } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    // Clear public cache when Admin edits content so public visitors get fresh data
+    const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
       const user = session?.user;
       if (user && user.email) {
         await verifySupabaseAdmin(user.id, user.email);
-        fetchSupabaseData();
+        if (event === 'SIGNED_IN') {
+          try {
+            sessionStorage.removeItem(PUBLIC_CACHE_KEY);
+          } catch {}
+          fetchSupabaseData(true);
+        }
       } else {
         setAdminUser(null);
         setIsAdminAuthorized(false);
@@ -184,6 +234,14 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       authSub.subscription.unsubscribe();
     };
   }, [isDemoMode, fetchSupabaseData, verifySupabaseAdmin]);
+
+  useEffect(() => {
+    if (isAdminAuthorized) {
+      try {
+        sessionStorage.removeItem(PUBLIC_CACHE_KEY);
+      } catch {}
+    }
+  }, [isAdminAuthorized, departments, mediaItems, announcements, coordinators, festivalInfo]);
 
   const signInAdmin = useCallback(
     async (email: string, password: string): Promise<{ error: string | null }> => {
@@ -558,36 +616,68 @@ export const FestivalProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [sortedCoordinators]
   );
 
-  const value: FestivalContextValue = {
-    festivalInfo,
-    departments: sortedDepartments,
-    publishedDepartments,
-    mediaItems: sortedMedia,
-    publishedMedia,
-    announcements: sortedAnnouncements,
-    publishedAnnouncements,
-    coordinators: sortedCoordinators,
-    publishedCoordinators,
-    loading,
-    isDemoMode,
-    adminUser,
-    isAdminAuthorized,
-    authLoading,
-    signInAdmin,
-    signOutAdmin,
-    saveDepartment,
-    deleteDepartment,
-    reorderDepartments,
-    updateFestivalInfo,
-    saveMediaItem,
-    deleteMediaItem,
-    saveAnnouncement,
-    deleteAnnouncement,
-    saveCoordinator,
-    deleteCoordinator,
-    uploadMediaFile,
-    resetDemoData,
-  };
+  const value: FestivalContextValue = useMemo(
+    () => ({
+      festivalInfo,
+      departments: sortedDepartments,
+      publishedDepartments,
+      mediaItems: sortedMedia,
+      publishedMedia,
+      announcements: sortedAnnouncements,
+      publishedAnnouncements,
+      coordinators: sortedCoordinators,
+      publishedCoordinators,
+      loading,
+      isDemoMode,
+      adminUser,
+      isAdminAuthorized,
+      authLoading,
+      signInAdmin,
+      signOutAdmin,
+      saveDepartment,
+      deleteDepartment,
+      reorderDepartments,
+      updateFestivalInfo,
+      saveMediaItem,
+      deleteMediaItem,
+      saveAnnouncement,
+      deleteAnnouncement,
+      saveCoordinator,
+      deleteCoordinator,
+      uploadMediaFile,
+      resetDemoData,
+    }),
+    [
+      festivalInfo,
+      sortedDepartments,
+      publishedDepartments,
+      sortedMedia,
+      publishedMedia,
+      sortedAnnouncements,
+      publishedAnnouncements,
+      sortedCoordinators,
+      publishedCoordinators,
+      loading,
+      isDemoMode,
+      adminUser,
+      isAdminAuthorized,
+      authLoading,
+      signInAdmin,
+      signOutAdmin,
+      saveDepartment,
+      deleteDepartment,
+      reorderDepartments,
+      updateFestivalInfo,
+      saveMediaItem,
+      deleteMediaItem,
+      saveAnnouncement,
+      deleteAnnouncement,
+      saveCoordinator,
+      deleteCoordinator,
+      uploadMediaFile,
+      resetDemoData,
+    ]
+  );
 
   return <FestivalContext.Provider value={value}>{children}</FestivalContext.Provider>;
 };

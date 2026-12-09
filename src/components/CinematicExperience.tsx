@@ -1,14 +1,9 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import Lenis from 'lenis';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronsDown, Compass } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
 import { useCountdown, pad2 } from '../hooks/useCountdown';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import './CinematicExperience.css';
-
-gsap.registerPlugin(ScrollTrigger);
 
 const StridesScene3D = lazy(() => import('./StridesScene3D'));
 
@@ -59,13 +54,60 @@ function checkWebGLAndDevice(): boolean {
   }
 }
 
+interface HeroCountdownProps {
+  inaugurationAt: string;
+  festivalName: string;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+}
+
+const HeroCountdown: React.FC<HeroCountdownProps> = React.memo(
+  ({ inaugurationAt, festivalName, containerRef }) => {
+    const countdown = useCountdown(inaugurationAt);
+    return (
+      <div
+        ref={containerRef}
+        className="exp-hero-countdown"
+        aria-live="polite"
+        aria-label="Countdown to Inauguration (IST)"
+      >
+        {countdown.expired ? (
+          <div className="exp-hero-countdown__expired">
+            <span className="exp-hero-countdown__dot" aria-hidden="true" />
+            <span>{festivalName} Inauguration Live</span>
+          </div>
+        ) : (
+          <>
+            <p className="exp-hero-countdown__eyebrow">
+              <span className="exp-hero-countdown__dot" aria-hidden="true" />
+              <span>Countdown to Inauguration (IST)</span>
+            </p>
+            <div className="exp-hero-countdown__grid">
+              {[
+                { label: 'Days', value: String(countdown.days) },
+                { label: 'Hrs', value: pad2(countdown.hours) },
+                { label: 'Min', value: pad2(countdown.minutes) },
+                { label: 'Sec', value: pad2(countdown.seconds) },
+              ].map((unit) => (
+                <div key={unit.label} className="exp-hero-countdown__tile">
+                  <span className="exp-hero-countdown__digit">{unit.value}</span>
+                  <span className="exp-hero-countdown__unit">{unit.label}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+);
+
 export const CinematicExperience: React.FC = () => {
   const { festivalInfo, publishedDepartments } = useFestival();
-  const countdown = useCountdown(festivalInfo.inauguration_at);
   const reducedMotion = useReducedMotion();
 
   const [webglOk, setWebglOk] = useState<boolean>(() => checkWebGLAndDevice());
   const [mount3D, setMount3D] = useState(false);
+  const [mountCorridor, setMountCorridor] = useState(false);
   const [modelReady, setModelReady] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [isTabHidden, setIsTabHidden] = useState(false);
@@ -74,7 +116,6 @@ export const CinematicExperience: React.FC = () => {
   );
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const lenisRef = useRef<Lenis | null>(null);
   const lastWidthRef = useRef<number>(typeof window !== 'undefined' ? window.innerWidth : 1280);
   const scrollProgressRef = useRef<number>(0);
 
@@ -188,25 +229,81 @@ export const CinematicExperience: React.FC = () => {
     typeof window !== 'undefined' ? window.innerHeight : 800
   );
 
-  // Mount 3D scene after first paint so initial hero logo renders instantaneously
+  // Mount 3D Hero logo after LCP/interaction, and stage corridor/runner GLB on scroll/tap or after idle
   useEffect(() => {
-    const id = requestAnimationFrame(() => setMount3D(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
+    if (!webglOk || reducedMotion) return;
+    let mounted = false;
+    let corridorMounted = false;
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+    let corridorTimer: number | null = null;
+
+    const cleanupHero = () => {
+      window.removeEventListener('scroll', activateImmediate);
+      window.removeEventListener('pointerdown', activateImmediate);
+      window.removeEventListener('touchstart', activateImmediate);
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) globalThis.clearTimeout(timerId);
+    };
+
+    const cleanupCorridor = () => {
+      window.removeEventListener('scroll', activateCorridor);
+      window.removeEventListener('pointerdown', activateCorridor);
+      window.removeEventListener('touchstart', activateCorridor);
+      if (corridorTimer !== null) globalThis.clearTimeout(corridorTimer);
+    };
+
+    const activateCorridor = () => {
+      if (corridorMounted) return;
+      corridorMounted = true;
+      setMountCorridor(true);
+      cleanupCorridor();
+    };
+
+    const activateHero = () => {
+      if (mounted) return;
+      mounted = true;
+      setMount3D(true);
+      cleanupHero();
+      if (!corridorMounted) {
+        corridorTimer = globalThis.setTimeout(activateCorridor, isMobile ? 3800 : 2600);
+      }
+    };
+
+    const activateImmediate = () => {
+      activateHero();
+      activateCorridor();
+    };
+
+    window.addEventListener('scroll', activateImmediate, { passive: true, once: true });
+    window.addEventListener('pointerdown', activateImmediate, { passive: true, once: true });
+    window.addEventListener('touchstart', activateImmediate, { passive: true, once: true });
+    window.addEventListener('scroll', activateCorridor, { passive: true, once: true });
+    window.addEventListener('pointerdown', activateCorridor, { passive: true, once: true });
+    window.addEventListener('touchstart', activateCorridor, { passive: true, once: true });
+
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(activateHero, { timeout: isMobile ? 2600 : 380 });
+    } else {
+      timerId = globalThis.setTimeout(activateHero, isMobile ? 2400 : 280);
+    }
+
+    return () => {
+      cleanupHero();
+      cleanupCorridor();
+    };
+  }, [webglOk, reducedMotion, isMobile]);
 
   useEffect(() => {
     const onOrientation = () => setMobileLockedVh(window.innerHeight);
     const onResize = () => {
       const w = window.innerWidth;
-      // Ignore height-only resizes (e.g. mobile browser URL bar show/hide) that oscillate ScrollTrigger/sticky ends
       if (Math.abs(w - lastWidthRef.current) > 1) {
         lastWidthRef.current = w;
-        const nextMobile = w <= 860;
-        setIsMobile(nextMobile);
+        setIsMobile(w <= 860);
         setMobileLockedVh(window.innerHeight);
-        if (!nextMobile) {
-          ScrollTrigger.refresh();
-        }
       }
     };
     window.addEventListener('resize', onResize, { passive: true });
@@ -219,11 +316,7 @@ export const CinematicExperience: React.FC = () => {
 
   useEffect(() => {
     const onVis = () => {
-      const hidden = document.hidden;
-      setIsTabHidden(hidden);
-      if (!hidden && window.innerWidth > 860) {
-        ScrollTrigger.refresh();
-      }
+      setIsTabHidden(document.hidden);
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
@@ -234,7 +327,7 @@ export const CinematicExperience: React.FC = () => {
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const obs = new IntersectionObserver(
       (entries) => setIsVisible(entries[0]?.isIntersecting ?? true),
-      { threshold: 0.01, rootMargin: '250px 0px' }
+      { threshold: 0.01, rootMargin: '60px 0px' }
     );
     obs.observe(el);
     return () => obs.disconnect();
@@ -253,15 +346,15 @@ export const CinematicExperience: React.FC = () => {
     applyScrollVisuals(clamp01(-rect.top / maxScroll));
   }, [isVisible, isTabHidden, reducedMotion, applyScrollVisuals]);
 
-  // 70 rising gold ember particles behind hero logo (paused offscreen & reduced-motion)
+  // Lightweight desktop-only gold ember particles behind hero logo (disabled on mobile & reduced-motion)
   useEffect(() => {
-    if (reducedMotion) return;
+    if (reducedMotion || isMobile) return;
     const canvas = emberCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const count = 70;
+    const count = 34;
     const embers = Array.from({ length: count }, (_, i) => ({
       x: ((i * 73) % 100) / 100,
       y: ((i * 41) % 100) / 100,
@@ -328,11 +421,10 @@ export const CinematicExperience: React.FC = () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
-  }, [reducedMotion, isVisible, isTabHidden]);
+  }, [reducedMotion, isMobile, isVisible, isTabHidden]);
 
-  // Mobile uses 100% native touch scrolling + passive rAF listener synced 1:1 with locked pixel height
-  // (eliminates Lenis momentum carryover & mobile URL-bar ScrollTrigger.refresh() oscillation).
-  // Desktop uses responsive low-inertia Lenis + ScrollTrigger for smooth mouse-wheel scrubbing.
+  // Pure native scrolling on both desktop and mobile synced 1:1 via passive scroll + rAF
+  // (zero wheel hijacking, zero momentum acceleration after "Explore Department Festivals", zero ScrollTrigger reflows)
   useEffect(() => {
     if (reducedMotion) {
       scrollProgressRef.current = 0;
@@ -351,71 +443,32 @@ export const CinematicExperience: React.FC = () => {
       applyScrollVisuals(clamp01(-rect.top / maxScroll));
     };
 
-    if (isMobile) {
-      let rafPending = false;
-      const onNativeScroll = () => {
-        if (rafPending) return;
-        rafPending = true;
-        requestAnimationFrame(() => {
-          rafPending = false;
-          syncFromScrollY();
-        });
-      };
-
-      syncFromScrollY();
-      window.addEventListener('scroll', onNativeScroll, { passive: true });
-      return () => {
-        window.removeEventListener('scroll', onNativeScroll);
-      };
-    }
-
-    const lenis = new Lenis({
-      lerp: 0.2,
-      wheelMultiplier: 0.9,
-      smoothWheel: true,
-      autoRaf: false,
-    });
-    lenisRef.current = lenis;
-
-    lenis.on('scroll', ScrollTrigger.update);
-    const tickLenis = (time: number) => lenis.raf(time * 1000);
-    gsap.ticker.add(tickLenis);
-    gsap.ticker.lagSmoothing(0);
-
-    const st = wrapper
-      ? ScrollTrigger.create({
-        trigger: wrapper,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: true,
-        invalidateOnRefresh: true,
-        onUpdate: (self) => applyScrollVisuals(self.progress),
-        onRefresh: syncFromScrollY,
-      })
-      : null;
+    let rafPending = false;
+    const onNativeScroll = () => {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        syncFromScrollY();
+      });
+    };
 
     syncFromScrollY();
-
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+    window.addEventListener('resize', onNativeScroll, { passive: true });
     return () => {
-      st?.kill();
-      gsap.ticker.remove(tickLenis);
-      lenis.destroy();
-      lenisRef.current = null;
+      window.removeEventListener('scroll', onNativeScroll);
+      window.removeEventListener('resize', onNativeScroll);
     };
   }, [isMobile, reducedMotion, applyScrollVisuals]);
 
   const scrollToDepartments = () => {
-    ScrollTrigger.refresh();
     const target = document.getElementById('departments-heading') || document.getElementById('departments');
     if (!target) return;
     const capsule = document.querySelector('.nav-capsule');
     const offset = capsule ? Math.ceil(capsule.getBoundingClientRect().bottom + 20) : 96;
     const top = Math.max(0, Math.round(target.getBoundingClientRect().top + (window.scrollY || 0) - offset));
-    if (lenisRef.current && !reducedMotion) {
-      lenisRef.current.scrollTo(top, { duration: 1.0 });
-    } else {
-      window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
-    }
+    window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
   };
 
   const handleScrollDown = () => {
@@ -453,7 +506,7 @@ export const CinematicExperience: React.FC = () => {
         <div ref={livingBgRef} className="exp-living-bg" aria-hidden="true">
           <div className="exp-blueprint-grid" />
           <div className="exp-amber-rays" />
-          {!reducedMotion && <canvas ref={emberCanvasRef} className="exp-ember-canvas" />}
+          {!reducedMotion && !isMobile && <canvas ref={emberCanvasRef} className="exp-ember-canvas" />}
         </div>
 
         {/* Distinct Atmospheric Cyber-Horizon Backdrop during Corridor Running Scroll */}
@@ -474,6 +527,7 @@ export const CinematicExperience: React.FC = () => {
                   isVisible={isVisible}
                   isTabHidden={isTabHidden}
                   isMobile={isMobile}
+                  mountCorridor={mountCorridor}
                   departments={publishedDepartments}
                   onModelReady={() => setModelReady(true)}
                   onModelError={() => {
@@ -492,6 +546,8 @@ export const CinematicExperience: React.FC = () => {
           >
             <img
               src="/assets/strides-hero-fallback.webp"
+              srcSet="/assets/strides-hero-fallback-sm.webp 640w, /assets/strides-hero-fallback.webp 1100w"
+              sizes="(max-width: 760px) 88vw, 62vw"
               alt=""
               width={1100}
               height={412}
@@ -522,40 +578,12 @@ export const CinematicExperience: React.FC = () => {
             </div>
           </div>
 
-          {/* Hero Countdown to Inauguration (bottom-right on desktop, below STRIDES 2K27 on mobile) */}
-          <div
-            ref={heroCountdownRef}
-            className="exp-hero-countdown"
-            aria-live="polite"
-            aria-label="Countdown to Inauguration (IST)"
-          >
-            {countdown.expired ? (
-              <div className="exp-hero-countdown__expired">
-                <span className="exp-hero-countdown__dot" aria-hidden="true" />
-                <span>{festivalInfo.festival_name} Inauguration Live</span>
-              </div>
-            ) : (
-              <>
-                <p className="exp-hero-countdown__eyebrow">
-                  <span className="exp-hero-countdown__dot" aria-hidden="true" />
-                  <span>Countdown to Inauguration (IST)</span>
-                </p>
-                <div className="exp-hero-countdown__grid">
-                  {[
-                    { label: 'Days', value: String(countdown.days) },
-                    { label: 'Hrs', value: pad2(countdown.hours) },
-                    { label: 'Min', value: pad2(countdown.minutes) },
-                    { label: 'Sec', value: pad2(countdown.seconds) },
-                  ].map((unit) => (
-                    <div key={unit.label} className="exp-hero-countdown__tile">
-                      <span className="exp-hero-countdown__digit">{unit.value}</span>
-                      <span className="exp-hero-countdown__unit">{unit.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+          {/* Isolated 1s Countdown component so timer ticks never re-render 3D stage or parent */}
+          <HeroCountdown
+            inaugurationAt={festivalInfo.inauguration_at}
+            festivalName={festivalInfo.festival_name}
+            containerRef={heroCountdownRef}
+          />
         </div>
 
         {/* Floating Centered Portal-Dive Scroll Button */}

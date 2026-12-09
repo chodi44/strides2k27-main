@@ -196,23 +196,18 @@
   align-items: stretch;
 }
 
-/* Ratio-Preserving Adaptive Flex Grid for Mixed Landscape + Portrait Videos */
+/* Instagram-Style 9:16 Video Grid on Desktop + Native CSS Scroll-Snap Row on Mobile */
 .gallery-video-mosaic {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 1.25rem;
 }
 
-.gallery-video-mosaic .gallery-card--separated.is-landscape {
-  flex: 1 1 360px;
-  max-width: 540px;
-}
-
-.gallery-video-mosaic .gallery-card--separated.is-portrait {
-  flex: 0 1 272px;
-  width: min(100%, 272px);
+.gallery-video-mosaic .gallery-card--reel {
+  flex: 0 1 290px;
+  width: min(100%, 290px);
 }
 
 .gallery-balanced-grid[data-cols='2'] {
@@ -258,8 +253,24 @@
 }
 
 .gallery-card__frame--video {
-  aspect-ratio: 16 / 9;
-  max-height: min(64svh, 520px);
+  aspect-ratio: 9 / 16;
+  max-height: min(68svh, 520px);
+  background: #000000;
+}
+
+.gallery-card__poster-wrap {
+  width: 100%;
+  height: 100%;
+  background: #000000;
+  cursor: pointer;
+}
+
+.gallery-card__poster-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #000000;
 }
 
 .gallery-card__frame--photo {
@@ -277,7 +288,7 @@
   display: block;
   border: 0;
   object-fit: contain;
-  background: radial-gradient(circle at center, rgba(44, 96, 204, 0.14), #090c14 78%);
+  background: #000000;
   cursor: pointer;
 }
 
@@ -391,8 +402,7 @@
   height: 34px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(12, 15, 24, 0.82);
-  backdrop-filter: blur(8px);
+  background: rgba(12, 15, 24, 0.88);
   color: var(--ivory);
   display: inline-flex;
   align-items: center;
@@ -644,19 +654,21 @@
   }
 
   .gallery-video-mosaic {
-    flex-direction: column;
-    align-items: center;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 0.5rem;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 175, 55, 0.35) rgba(255, 255, 255, 0.04);
   }
 
-  .gallery-video-mosaic .gallery-card--separated.is-landscape {
-    width: 100%;
-    max-width: 100%;
-    flex: none;
-  }
-
-  .gallery-video-mosaic .gallery-card--separated.is-portrait {
-    width: min(100%, 320px);
-    flex: none;
+  .gallery-video-mosaic .gallery-card--reel {
+    flex: 0 0 78%;
+    width: auto;
+    scroll-snap-align: center;
   }
 }
 

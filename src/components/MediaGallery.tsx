@@ -23,6 +23,7 @@ import {
   type ResolvedMediaMeta,
 } from '../lib/gallery';
 import { parseVideoUrl } from '../lib/validators';
+import { getOptimizedVideoUrl, getResponsiveImageUrl, getVideoPosterUrl } from '../lib/cloudinary';
 import type { MediaCategory, MediaItem } from '../types/festival';
 import './MediaGallery.css';
 
@@ -33,56 +34,80 @@ interface GeneralVideoCardProps {
 }
 
 const GeneralVideoCard: React.FC<GeneralVideoCardProps> = ({ item, meta, onExpand }) => {
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerKey = `gallery:${item.id}`;
+  const [isActivated, setIsActivated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [naturalDims, setNaturalDims] = useState<{ w: number; h: number } | null>(null);
+  const [muted, setMuted] = useState(true);
   const parsed = useMemo(() => parseVideoUrl(item.url), [item.url]);
-  const isPortrait = naturalDims ? naturalDims.h > naturalDims.w : meta.aspectHint === 'portrait';
-  const frameAspect = naturalDims
-    ? `${naturalDims.w} / ${naturalDims.h}`
-    : meta.aspectHint === 'portrait'
-    ? '9 / 16'
-    : '16 / 9';
+  const posterUrl = useMemo(
+    () => (parsed?.kind === 'direct' ? getVideoPosterUrl(parsed.embedUrl, 720) : undefined),
+    [parsed]
+  );
+  const optimizedVideoUrl = useMemo(
+    () => (parsed?.kind === 'direct' ? getOptimizedVideoUrl(parsed.embedUrl, 720) : undefined),
+    [parsed]
+  );
 
-  useEffect(() => {
-    registerManagedVideo(playerKey, videoRef.current);
-    return () => registerManagedVideo(playerKey, null);
-  }, [playerKey, item.url]);
-
-  // Pause automatically when scrolled out of view or tab hidden (plays only on user action)
-  useEffect(() => {
+  const releaseVideo = useCallback(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (video) {
+      if (!video.paused) video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    setIsPlaying(false);
+    setIsActivated(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isActivated || !videoRef.current) {
+      registerManagedVideo(playerKey, null);
+      return;
+    }
+    registerManagedVideo(playerKey, videoRef.current, releaseVideo);
+    return () => registerManagedVideo(playerKey, null);
+  }, [isActivated, playerKey, releaseVideo]);
+
+  // Pause and release hardware video buffers automatically when scrolled out of view or tab hidden
+  useEffect(() => {
+    const container = frameRef.current;
+    if (!container || !isActivated) return;
 
     const handleVis = () => {
-      if (document.hidden && !video.paused) {
-        video.pause();
+      if (document.hidden) {
+        releaseVideo();
       }
     };
 
     const obs = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (!entry?.isIntersecting && !video.paused) {
-          video.pause();
+        if (!entry?.isIntersecting) {
+          releaseVideo();
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
 
-    obs.observe(video);
+    obs.observe(container);
     document.addEventListener('visibilitychange', handleVis);
     return () => {
       obs.disconnect();
       document.removeEventListener('visibilitychange', handleVis);
     };
-  }, []);
+  }, [isActivated, releaseVideo]);
 
   if (!parsed) return null;
 
   const togglePlay = () => {
+    if (!isActivated) {
+      pauseOtherManagedVideos(playerKey);
+      setIsActivated(true);
+      setIsPlaying(true);
+      return;
+    }
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
@@ -101,42 +126,65 @@ const GeneralVideoCard: React.FC<GeneralVideoCardProps> = ({ item, meta, onExpan
   };
 
   return (
-    <figure className={`gallery-card gallery-card--separated ${isPortrait ? 'is-portrait' : 'is-landscape'}`}>
-      <div
-        className={`gallery-card__frame gallery-card__frame--video ${isPortrait ? 'is-portrait' : 'is-landscape'}`}
-        style={parsed.kind === 'direct' ? { aspectRatio: frameAspect } : undefined}
-      >
+    <figure className="gallery-card gallery-card--separated gallery-card--reel">
+      <div ref={frameRef} className="gallery-card__frame gallery-card__frame--video">
         {parsed.kind === 'direct' ? (
           <>
-            <video
-              ref={videoRef}
-              src={parsed.embedUrl}
-              muted={muted}
-              playsInline
-              preload="metadata"
-              aria-label={meta.title}
-              className="gallery-card__video-el"
-              onClick={togglePlay}
-              onLoadedMetadata={(e) => {
-                const el = e.currentTarget;
-                if (el.videoWidth > 0 && el.videoHeight > 0) {
-                  setNaturalDims({ w: el.videoWidth, h: el.videoHeight });
-                }
-                if (el.currentTime < 0.1 && el.duration > 1.5) {
-                  try {
-                    el.currentTime = 0.65;
-                  } catch {
-                    // Ignore seek restriction
+            {isActivated ? (
+              <video
+                ref={videoRef}
+                src={optimizedVideoUrl}
+                poster={posterUrl}
+                muted={muted}
+                playsInline
+                autoPlay
+                preload="auto"
+                aria-label={meta.title}
+                className="gallery-card__video-el"
+                onClick={togglePlay}
+                onPlay={() => {
+                  pauseOtherManagedVideos(playerKey);
+                  setIsPlaying(true);
+                }}
+                onPause={() => setIsPlaying(false)}
+                onEnded={() => setIsPlaying(false)}
+              />
+            ) : (
+              <div
+                className="gallery-card__poster-wrap"
+                onClick={togglePlay}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    togglePlay();
                   }
-                }
-              }}
-              onPlay={() => {
-                pauseOtherManagedVideos(playerKey);
-                setIsPlaying(true);
-              }}
-              onPause={() => setIsPlaying(false)}
-              onEnded={() => setIsPlaying(false)}
-            />
+                }}
+                aria-label={`Play ${meta.title}`}
+              >
+                {posterUrl ? (
+                  <img
+                    src={posterUrl}
+                    alt={`${meta.title} preview`}
+                    loading="lazy"
+                    decoding="async"
+                    width={405}
+                    height={720}
+                    className="gallery-card__poster-img"
+                  />
+                ) : (
+                  <video
+                    src={optimizedVideoUrl}
+                    muted
+                    playsInline
+                    preload="none"
+                    aria-hidden="true"
+                    className="gallery-card__video-el"
+                  />
+                )}
+              </div>
+            )}
 
             <button
               type="button"
@@ -452,9 +500,11 @@ export const MediaGallery: React.FC = () => {
                           aria-label={`Open full preview of ${meta.title}`}
                         >
                           <img
-                            src={item.url}
+                            src={getResponsiveImageUrl(item.url, 960)}
                             alt={meta.title}
-                            loading="eager"
+                            width={640}
+                            height={400}
+                            loading="lazy"
                             decoding="async"
                             className={`gallery-card__img ${isPoster ? 'is-poster' : ''}`}
                           />
@@ -531,7 +581,7 @@ export const MediaGallery: React.FC = () => {
 
             <div className="gallery-lightbox__media-wrap">
               {activeItem.media_type === 'image' ? (
-                <img src={activeItem.url} alt={activeMeta?.title || activeItem.title} />
+                <img src={getResponsiveImageUrl(activeItem.url, 1600)} alt={activeMeta?.title || activeItem.title} />
               ) : (() => {
                 const pv = parseVideoUrl(activeItem.url);
                 if (!pv) return null;

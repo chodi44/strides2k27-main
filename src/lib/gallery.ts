@@ -70,20 +70,27 @@ const KNOWN_ASSET_META: Array<{
 ];
 
 // Global single-video coordinator across Department Spotlight, General Gallery Videos, and Lightbox
-const managedVideos = new Map<string, HTMLVideoElement>();
+const managedVideos = new Map<string, { el: HTMLVideoElement; release?: () => void }>();
 
-export function registerManagedVideo(key: string, el: HTMLVideoElement | null): void {
+export function registerManagedVideo(
+  key: string,
+  el: HTMLVideoElement | null,
+  release?: () => void
+): void {
   if (el) {
-    managedVideos.set(key, el);
+    managedVideos.set(key, { el, release });
   } else {
     managedVideos.delete(key);
   }
 }
 
 export function pauseOtherManagedVideos(activeKey: string | null): void {
-  for (const [k, el] of managedVideos.entries()) {
-    if (k !== activeKey && !el.paused) {
-      el.pause();
+  for (const [k, entry] of managedVideos.entries()) {
+    if (k !== activeKey) {
+      if (!entry.el.paused) {
+        entry.el.pause();
+      }
+      entry.release?.();
     }
   }
 }
@@ -192,7 +199,7 @@ export function resolveGalleryMeta(
     ? department.festival_name
     : known?.badge || catMeta?.label || (item.media_type === 'video' ? 'Festival Video' : 'Photo');
 
-  const isPortraitKnown = /rebxgxdrhhbysfmqay6v|w3idqz2azqbfp82mji55/i.test(item.url);
+  const isPortraitKnown = /rebxgxdrhhbysfmqay6v|w3idqz2azqbfp82mji55|s3kml5zomjmswy6jrimu/i.test(item.url);
 
   return {
     title,

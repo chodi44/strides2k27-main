@@ -10,8 +10,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=2027" />
     <link rel="manifest" href="/site.webmanifest?v=2027" />
     <meta name="theme-color" content="#0d111a" />
-    <link rel="preload" as="image" type="image/webp" href="/assets/strides-hero-fallback.webp" />
-    <link rel="preload" as="image" type="image/png" href="/assets/pragati-university-logo.png" />
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      imagesrcset="/assets/strides-hero-fallback-sm.webp 640w, /assets/strides-hero-fallback.webp 1100w"
+      imagesizes="(max-width: 760px) 88vw, 62vw"
+    />
+    <link rel="preload" as="image" type="image/webp" href="/assets/pragati-university-logo.webp" />
     <title>STRIDES 2K27 | Pragati University</title>
     <meta
       name="description"
@@ -28,9 +34,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap"
       rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body class="bg-obsidian text-ivory antialiased selection:bg-amber-500/30 selection:text-ivory">
     <div id="root"></div>

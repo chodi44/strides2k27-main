@@ -1,14 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronLeft, ChevronRight, Grid, Layers, Search, X } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { DepartmentCard } from './DepartmentCard';
 import { DepartmentSpotlight } from './DepartmentSpotlight';
 import './DepartmentExplorer.css';
-
-gsap.registerPlugin(ScrollTrigger);
 
 export const DepartmentExplorer: React.FC = () => {
   const { publishedDepartments } = useFestival();
@@ -33,7 +29,6 @@ export const DepartmentExplorer: React.FC = () => {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const progressFillRef = useRef<HTMLDivElement | null>(null);
   const mobileRowRef = useRef<HTMLDivElement | null>(null);
-  const stRef = useRef<ScrollTrigger | null>(null);
 
   useEffect(() => {
     const onOrientation = () => setMobileLockedVh(window.innerHeight);
@@ -69,11 +64,10 @@ export const DepartmentExplorer: React.FC = () => {
 
   const useStickyPanorama =
     !reducedMotion && viewMode === 'panorama' && filtered.length > 1;
-  const useDesktopStickyPanorama = useStickyPanorama && !isMobile;
   const useMobileStickyPanorama = useStickyPanorama && isMobile;
 
   const mobileStickyHeight = Math.max(460, mobileLockedVh - 74);
-  const mobileScrollTravel = Math.max(360, Math.round(scrollDistance * 0.68));
+  const mobileScrollTravel = Math.max(400, scrollDistance);
 
   const measureOverflow = useCallback(() => {
     const viewportEl = viewportRef.current;
@@ -100,93 +94,27 @@ export const DepartmentExplorer: React.FC = () => {
     return Math.max(0, Math.ceil(padLeft + trackContentWidth - targetRightX));
   }, []);
 
-  // Desktop sticky panorama driven by GSAP ScrollTrigger (width > 860px)
+  // Pure native sticky panorama driven via passive scroll + rAF (zero GSAP/ScrollTrigger layout shifts or jump)
   useEffect(() => {
-    if (stRef.current) {
-      stRef.current.kill();
-      stRef.current = null;
-    }
-
     const wrapperEl = scrollWrapperRef.current;
     const viewportEl = viewportRef.current;
     const trackEl = trackRef.current;
 
     if (!useStickyPanorama || !wrapperEl || !viewportEl || !trackEl) {
-      if (trackEl) gsap.set(trackEl, { clearProps: 'transform' });
+      if (trackEl) trackEl.style.transform = '';
       setScrollDistance(0);
       return;
     }
 
-    const initialDist = measureOverflow();
-    setScrollDistance(initialDist);
-
-    if (useDesktopStickyPanorama) {
-      const ctx = gsap.context(() => {
-        const tween = gsap.to(trackEl, {
-          x: () => -measureOverflow(),
-          ease: 'none',
-          scrollTrigger: {
-            trigger: wrapperEl,
-            start: 'top top+=76',
-            end: 'bottom bottom',
-            scrub: true,
-            invalidateOnRefresh: true,
-            onUpdate: (self) => {
-              if (progressFillRef.current) {
-                progressFillRef.current.style.width = `${Math.max(8, self.progress * 100).toFixed(1)}%`;
-              }
-              const lastIdx = Math.max(0, filtered.length - 1);
-              const idx =
-                self.progress >= 0.992
-                  ? lastIdx
-                  : Math.min(Math.max(0, lastIdx - 1), Math.round(self.progress * lastIdx));
-              if (idx !== activeIdxRef.current) {
-                activeIdxRef.current = idx;
-                setActiveIndex(idx);
-              }
-            },
-          },
-        });
-        stRef.current = tween.scrollTrigger ?? null;
-      }, wrapperEl);
-
-      let refreshRaf = 0;
-      const scheduleRecalc = () => {
-        cancelAnimationFrame(refreshRaf);
-        refreshRaf = requestAnimationFrame(() => {
-          const nextDist = measureOverflow();
-          setScrollDistance((prev) => (Math.abs(prev - nextDist) > 1 ? nextDist : prev));
-          ScrollTrigger.refresh();
-        });
-      };
-
-      const ro = new ResizeObserver(scheduleRecalc);
-      ro.observe(viewportEl);
-      ro.observe(trackEl);
-      window.addEventListener('resize', scheduleRecalc, { passive: true });
-      trackEl.addEventListener('load', scheduleRecalc, true);
-      document.fonts?.ready.then(scheduleRecalc).catch(() => {});
-
-      scheduleRecalc();
-
-      return () => {
-        cancelAnimationFrame(refreshRaf);
-        ro.disconnect();
-        window.removeEventListener('resize', scheduleRecalc);
-        trackEl.removeEventListener('load', scheduleRecalc, true);
-        ctx.revert();
-        stRef.current = null;
-      };
-    }
-
-    // Mobile sticky panorama driven natively via rAF passive scroll (zero ScrollTrigger height oscillation!)
-    let rafPending = false;
-    const syncMobilePanorama = () => {
+    const syncStickyPanorama = () => {
       const stickyEl = wrapperEl.querySelector<HTMLElement>('.dept-panorama-sticky');
-      const stickyTop = 74;
-      const stickyH = stickyEl?.offsetHeight || mobileStickyHeight;
+      const stickyTop = isMobile ? 74 : 88;
+      const stickyH = stickyEl?.offsetHeight || (isMobile ? mobileStickyHeight : window.innerHeight - stickyTop);
       const maxTravel = Math.max(1, wrapperEl.offsetHeight - stickyH);
       const rect = wrapperEl.getBoundingClientRect();
+      // Skip transform work when section is far outside viewport
+      if (rect.bottom < -120 || rect.top > window.innerHeight + 120) return;
+
       const prog = Math.min(1, Math.max(0, (stickyTop - rect.top) / maxTravel));
       const dist = measureOverflow();
 
@@ -205,67 +133,40 @@ export const DepartmentExplorer: React.FC = () => {
       }
     };
 
+    let rafPending = false;
     const onNativeScroll = () => {
       if (rafPending) return;
       rafPending = true;
       requestAnimationFrame(() => {
         rafPending = false;
-        syncMobilePanorama();
+        syncStickyPanorama();
       });
     };
 
     let recalcRaf = 0;
-    const scheduleMobileRecalc = () => {
+    const scheduleRecalc = () => {
       cancelAnimationFrame(recalcRaf);
       recalcRaf = requestAnimationFrame(() => {
         const nextDist = measureOverflow();
         setScrollDistance((prev) => (Math.abs(prev - nextDist) > 1 ? nextDist : prev));
-        syncMobilePanorama();
+        syncStickyPanorama();
       });
     };
 
-    const ro = new ResizeObserver(scheduleMobileRecalc);
+    const ro = new ResizeObserver(scheduleRecalc);
     ro.observe(viewportEl);
     ro.observe(trackEl);
     window.addEventListener('scroll', onNativeScroll, { passive: true });
-    trackEl.addEventListener('load', scheduleMobileRecalc, true);
-    document.fonts?.ready.then(scheduleMobileRecalc).catch(() => {});
+    document.fonts?.ready.then(scheduleRecalc).catch(() => {});
 
-    scheduleMobileRecalc();
+    scheduleRecalc();
 
     return () => {
       cancelAnimationFrame(recalcRaf);
       ro.disconnect();
       window.removeEventListener('scroll', onNativeScroll);
-      trackEl.removeEventListener('load', scheduleMobileRecalc, true);
     };
-  }, [
-    useStickyPanorama,
-    useDesktopStickyPanorama,
-    filtered.length,
-    measureOverflow,
-    mobileStickyHeight,
-  ]);
-
-  useEffect(() => {
-    if (useDesktopStickyPanorama) {
-      const id = requestAnimationFrame(() => ScrollTrigger.refresh());
-      return () => cancelAnimationFrame(id);
-    }
-    if (useMobileStickyPanorama) {
-      const id = requestAnimationFrame(() => {
-        const wrapperEl = scrollWrapperRef.current;
-        const trackEl = trackRef.current;
-        if (!wrapperEl || !trackEl) return;
-        const stickyEl = wrapperEl.querySelector<HTMLElement>('.dept-panorama-sticky');
-        const stickyH = stickyEl?.offsetHeight || mobileStickyHeight;
-        const maxTravel = Math.max(1, wrapperEl.offsetHeight - stickyH);
-        const prog = Math.min(1, Math.max(0, (74 - wrapperEl.getBoundingClientRect().top) / maxTravel));
-        trackEl.style.transform = `translate3d(${(-prog * measureOverflow()).toFixed(1)}px, 0, 0)`;
-      });
-      return () => cancelAnimationFrame(id);
-    }
-  }, [useDesktopStickyPanorama, useMobileStickyPanorama, scrollDistance, mobileStickyHeight, measureOverflow]);
+  }, [useStickyPanorama, isMobile, filtered.length, measureOverflow, mobileStickyHeight]);
 
   // Keep reduced-motion mobile snap row counter & Prev/Next buttons synchronized with manual finger swipes
   useEffect(() => {
@@ -323,21 +224,14 @@ export const DepartmentExplorer: React.FC = () => {
     activeIdxRef.current = clamped;
     setActiveIndex(clamped);
 
-    if (useDesktopStickyPanorama && stRef.current) {
-      const st = stRef.current;
-      const ratio = filtered.length > 1 ? clamped / (filtered.length - 1) : 0;
-      const targetY = st.start + (st.end - st.start) * ratio;
-      window.scrollTo({ top: targetY, behavior: 'smooth' });
-      return;
-    }
-
-    if (useMobileStickyPanorama && scrollWrapperRef.current) {
+    if (useStickyPanorama && scrollWrapperRef.current) {
       const wrapperEl = scrollWrapperRef.current;
       const stickyEl = wrapperEl.querySelector<HTMLElement>('.dept-panorama-sticky');
-      const stickyH = stickyEl?.offsetHeight || mobileStickyHeight;
+      const stickyTop = isMobile ? 74 : 88;
+      const stickyH = stickyEl?.offsetHeight || (isMobile ? mobileStickyHeight : window.innerHeight - stickyTop);
       const maxTravel = Math.max(1, wrapperEl.offsetHeight - stickyH);
       const wrapperStartY =
-        wrapperEl.getBoundingClientRect().top + (window.scrollY || window.pageYOffset) - 74;
+        wrapperEl.getBoundingClientRect().top + (window.scrollY || window.pageYOffset) - stickyTop;
       const ratio = filtered.length > 1 ? clamped / (filtered.length - 1) : 0;
       const targetY = wrapperStartY + ratio * maxTravel;
       window.scrollTo({ top: Math.max(0, Math.round(targetY)), behavior: 'smooth' });

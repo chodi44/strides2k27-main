@@ -9,13 +9,30 @@ export const CursorGlow: React.FC = () => {
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (reducedMotion || typeof window === 'undefined' || window.innerWidth <= 860) return;
+    if (
+      reducedMotion ||
+      typeof window === 'undefined' ||
+      window.innerWidth <= 860 ||
+      window.matchMedia('(pointer: coarse)').matches
+    ) {
+      return;
+    }
     const el = glowRef.current;
     if (!el) return;
 
+    let rafId = 0;
+    let targetX = 0;
+    let targetY = 0;
+
     const onMove = (e: PointerEvent) => {
-      el.style.opacity = '1';
-      el.style.transform = `translate3d(${e.clientX - 180}px, ${e.clientY - 180}px, 0)`;
+      targetX = e.clientX - 180;
+      targetY = e.clientY - 180;
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        el.style.opacity = '1';
+        el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+      });
     };
     const onLeave = () => {
       el.style.opacity = '0';
@@ -24,6 +41,7 @@ export const CursorGlow: React.FC = () => {
     window.addEventListener('pointermove', onMove, { passive: true });
     document.addEventListener('mouseleave', onLeave);
     return () => {
+      cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('mouseleave', onLeave);
     };
