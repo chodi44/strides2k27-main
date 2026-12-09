@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronsDown, Compass } from 'lucide-react';
+import { ArrowRight, ChevronsDown, Compass, RotateCcw } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
 import { useCountdown, pad2 } from '../hooks/useCountdown';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -106,9 +106,21 @@ export const CinematicExperience: React.FC = () => {
   const reducedMotion = useReducedMotion();
 
   const [webglOk, setWebglOk] = useState<boolean>(() => checkWebGLAndDevice());
-  const [mount3D, setMount3D] = useState(false);
-  const [mountCorridor, setMountCorridor] = useState(false);
+  const [sceneAttemptKey, setSceneAttemptKey] = useState(0);
+  const [mount3D, setMount3D] = useState<boolean>(() => !reducedMotion && checkWebGLAndDevice());
+  const [mountCorridor, setMountCorridor] = useState<boolean>(
+    () => !reducedMotion && checkWebGLAndDevice()
+  );
   const [modelReady, setModelReady] = useState(false);
+  const [loadPct, setLoadPct] = useState(8);
+  const [loaderStatus, setLoaderStatus] = useState<'loading' | 'fading' | 'ready' | 'error'>(() => {
+    if (reducedMotion) return 'ready';
+    if (!checkWebGLAndDevice()) return 'error';
+    if (typeof window !== 'undefined' && window.scrollY > window.innerHeight * 1.4) {
+      return 'ready';
+    }
+    return 'loading';
+  });
   const [isVisible, setIsVisible] = useState(true);
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
@@ -118,6 +130,8 @@ export const CinematicExperience: React.FC = () => {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const lastWidthRef = useRef<number>(typeof window !== 'undefined' ? window.innerWidth : 1280);
   const scrollProgressRef = useRef<number>(0);
+  const departmentsRef = useRef(publishedDepartments);
+  departmentsRef.current = publishedDepartments;
 
   const heroEyebrowRef = useRef<HTMLParagraphElement | null>(null);
   const heroTaglineRef = useRef<HTMLParagraphElement | null>(null);
@@ -135,11 +149,20 @@ export const CinematicExperience: React.FC = () => {
   const deptPreviewRef = useRef<HTMLDivElement | null>(null);
   const livingBgRef = useRef<HTMLDivElement | null>(null);
   const corridorBgRef = useRef<HTMLDivElement | null>(null);
-  const fallbackLayerRef = useRef<HTMLDivElement | null>(null);
   const emberCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const emberWakeRef = useRef<(() => void) | null>(null);
+
+  const mobileDeptHudRef = useRef<HTMLDivElement | null>(null);
+  const mobileDeptBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const mobileDeptFestRef = useRef<HTMLParagraphElement | null>(null);
+  const mobileDeptNameRef = useRef<HTMLParagraphElement | null>(null);
+  const lastMobileHudIdxRef = useRef<number>(-1);
 
   const applyScrollVisuals = useCallback((p: number) => {
     scrollProgressRef.current = p;
+    if (p < 0.22) {
+      emberWakeRef.current?.();
+    }
 
     if (livingBgRef.current) {
       livingBgRef.current.style.opacity = String(1 - smoothstep(0.04, 0.14, p));
@@ -148,16 +171,6 @@ export const CinematicExperience: React.FC = () => {
       const corridorIn = smoothstep(0.08, 0.17, p);
       const corridorOut = 1 - smoothstep(0.92, 0.995, p);
       corridorBgRef.current.style.opacity = String(corridorIn * corridorOut);
-    }
-
-    // In 2D fallback mode (non-GPU/error), fade static hero logo smoothly on scroll; keep hidden once 3D first frame renders
-    if (fallbackLayerRef.current) {
-      if (webglOk && modelReady && !reducedMotion) {
-        fallbackLayerRef.current.style.opacity = '0';
-      } else {
-        const fade = reducedMotion ? 1 : 1 - smoothstep(0.06, 0.18, p);
-        fallbackLayerRef.current.style.opacity = String(fade);
-      }
     }
 
     const eExit = smoothstep(0.01, 0.07, p);
@@ -222,79 +235,81 @@ export const CinematicExperience: React.FC = () => {
       deptPreviewRef.current.style.opacity = String(previewReveal);
       deptPreviewRef.current.style.transform = `scale(${(0.95 + previewReveal * 0.05).toFixed(3)})`;
     }
-  }, [webglOk, modelReady, reducedMotion]);
+
+    if (mobileDeptHudRef.current) {
+      const hudDepts = departmentsRef.current;
+      if (hudDepts.length > 0 && p >= 0.12 && p <= 0.86) {
+        const hudFade = smoothstep(0.125, 0.165, p) * (1 - smoothstep(0.80, 0.85, p));
+        mobileDeptHudRef.current.style.opacity = String(hudFade);
+        mobileDeptHudRef.current.style.transform = `translate3d(0, ${((1 - hudFade) * 14).toFixed(1)}px, 0)`;
+
+        const idx = Math.min(
+          hudDepts.length - 1,
+          Math.max(0, Math.floor(((p - 0.13) / 0.70) * hudDepts.length))
+        );
+        if (lastMobileHudIdxRef.current !== idx) {
+          lastMobileHudIdxRef.current = idx;
+          const activeDept = hudDepts[idx];
+          if (mobileDeptBadgeRef.current) {
+            mobileDeptBadgeRef.current.textContent = `Featured · ${String(idx + 1).padStart(2, '0')}/${String(hudDepts.length).padStart(2, '0')}`;
+          }
+          if (mobileDeptFestRef.current) {
+            mobileDeptFestRef.current.textContent = activeDept.festival_name;
+          }
+          if (mobileDeptNameRef.current) {
+            mobileDeptNameRef.current.textContent = activeDept.department_name;
+          }
+          mobileDeptHudRef.current.style.setProperty(
+            '--hud-accent',
+            activeDept.accent_color || '#f2d06b'
+          );
+        }
+      } else {
+        mobileDeptHudRef.current.style.opacity = '0';
+      }
+    }
+  }, []);
 
   // Lock initial mobile viewport height in px so mobile URL-bar collapse/expand never shifts sticky container height mid-scroll
   const [mobileLockedVh, setMobileLockedVh] = useState<number>(() =>
     typeof window !== 'undefined' ? window.innerHeight : 800
   );
 
-  // Mount 3D Hero logo after LCP/interaction, and stage corridor/runner GLB on scroll/tap or after idle
+  // Prepare 3D stage immediately on load when WebGL & motion are allowed
   useEffect(() => {
-    if (!webglOk || reducedMotion) return;
-    let mounted = false;
-    let corridorMounted = false;
-    let idleId: number | null = null;
-    let timerId: number | null = null;
-    let corridorTimer: number | null = null;
-
-    const cleanupHero = () => {
-      window.removeEventListener('scroll', activateImmediate);
-      window.removeEventListener('pointerdown', activateImmediate);
-      window.removeEventListener('touchstart', activateImmediate);
-      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleId);
-      }
-      if (timerId !== null) globalThis.clearTimeout(timerId);
-    };
-
-    const cleanupCorridor = () => {
-      window.removeEventListener('scroll', activateCorridor);
-      window.removeEventListener('pointerdown', activateCorridor);
-      window.removeEventListener('touchstart', activateCorridor);
-      if (corridorTimer !== null) globalThis.clearTimeout(corridorTimer);
-    };
-
-    const activateCorridor = () => {
-      if (corridorMounted) return;
-      corridorMounted = true;
-      setMountCorridor(true);
-      cleanupCorridor();
-    };
-
-    const activateHero = () => {
-      if (mounted) return;
-      mounted = true;
-      setMount3D(true);
-      cleanupHero();
-      if (!corridorMounted) {
-        corridorTimer = globalThis.setTimeout(activateCorridor, isMobile ? 3800 : 2600);
-      }
-    };
-
-    const activateImmediate = () => {
-      activateHero();
-      activateCorridor();
-    };
-
-    window.addEventListener('scroll', activateImmediate, { passive: true, once: true });
-    window.addEventListener('pointerdown', activateImmediate, { passive: true, once: true });
-    window.addEventListener('touchstart', activateImmediate, { passive: true, once: true });
-    window.addEventListener('scroll', activateCorridor, { passive: true, once: true });
-    window.addEventListener('pointerdown', activateCorridor, { passive: true, once: true });
-    window.addEventListener('touchstart', activateCorridor, { passive: true, once: true });
-
-    if (typeof window.requestIdleCallback === 'function') {
-      idleId = window.requestIdleCallback(activateHero, { timeout: isMobile ? 2600 : 380 });
-    } else {
-      timerId = globalThis.setTimeout(activateHero, isMobile ? 2400 : 280);
+    if (!webglOk || reducedMotion) {
+      setMount3D(false);
+      setMountCorridor(false);
+      return;
     }
+    setMount3D(true);
+    setMountCorridor(true);
+  }, [webglOk, reducedMotion, sceneAttemptKey]);
+
+  // Loader lifecycle: prevent premature scroll jumps while preparing 3D scene; fade out cleanly once ready without moving scrollY
+  useEffect(() => {
+    if (reducedMotion) {
+      setLoaderStatus('ready');
+      return;
+    }
+    if (loaderStatus === 'fading') {
+      const fadeTimer = globalThis.setTimeout(() => setLoaderStatus('ready'), 320);
+      return () => globalThis.clearTimeout(fadeTimer);
+    }
+    if (loaderStatus !== 'loading') return;
+
+    const prevOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+
+    const timeoutId = globalThis.setTimeout(() => {
+      setLoaderStatus((prev) => (prev === 'loading' ? 'error' : prev));
+    }, 16000);
 
     return () => {
-      cleanupHero();
-      cleanupCorridor();
+      document.documentElement.style.overflow = prevOverflow;
+      globalThis.clearTimeout(timeoutId);
     };
-  }, [webglOk, reducedMotion, isMobile]);
+  }, [loaderStatus, reducedMotion]);
 
   useEffect(() => {
     const onOrientation = () => setMobileLockedVh(window.innerHeight);
@@ -388,37 +403,60 @@ export const CinematicExperience: React.FC = () => {
     }
 
     let rafId = 0;
+    let cancelled = false;
     const start = performance.now();
 
     const draw = (now: number) => {
-      if (isVisible && !isTabHidden && scrollProgressRef.current < 0.22) {
-        const t = (now - start) * 0.001;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      rafId = 0;
+      if (cancelled || !isVisible || isTabHidden || scrollProgressRef.current >= 0.22) {
+        return;
+      }
 
-        for (let i = 0; i < embers.length; i++) {
-          const e = embers[i];
-          e.y -= e.vy;
-          e.x += e.vx + Math.sin(t * 0.8 + e.phase) * 0.00012;
-          if (e.y < -0.02) e.y = 1.02;
-          if (e.x < 0) e.x = 1;
-          if (e.x > 1) e.x = 0;
+      const t = (now - start) * 0.001;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-          const flicker = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * e.speed + e.phase));
-          const px = e.x * canvas.width;
-          const py = e.y * canvas.height;
-          const size = e.r * 6.5;
+      for (let i = 0; i < embers.length; i++) {
+        const e = embers[i];
+        e.y -= e.vy;
+        e.x += e.vx + Math.sin(t * 0.8 + e.phase) * 0.00012;
+        if (e.y < -0.02) e.y = 1.02;
+        if (e.x < 0) e.x = 1;
+        if (e.x > 1) e.x = 0;
 
-          ctx.globalAlpha = flicker * 0.82;
-          ctx.drawImage(sprite, px - size * 0.5, py - size * 0.5, size, size);
-        }
-        ctx.globalAlpha = 1;
+        const flicker = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * e.speed + e.phase));
+        const px = e.x * canvas.width;
+        const py = e.y * canvas.height;
+        const size = e.r * 6.5;
+
+        ctx.globalAlpha = flicker * 0.82;
+        ctx.drawImage(sprite, px - size * 0.5, py - size * 0.5, size, size);
+      }
+      ctx.globalAlpha = 1;
+
+      if (!cancelled && isVisible && !isTabHidden && scrollProgressRef.current < 0.22) {
+        rafId = requestAnimationFrame(draw);
+      }
+    };
+
+    const wake = () => {
+      if (
+        cancelled ||
+        rafId !== 0 ||
+        !isVisible ||
+        isTabHidden ||
+        scrollProgressRef.current >= 0.22
+      ) {
+        return;
       }
       rafId = requestAnimationFrame(draw);
     };
 
-    rafId = requestAnimationFrame(draw);
+    emberWakeRef.current = wake;
+    wake();
     return () => {
-      cancelAnimationFrame(rafId);
+      cancelled = true;
+      emberWakeRef.current = null;
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
   }, [reducedMotion, isMobile, isVisible, isTabHidden]);
@@ -462,13 +500,13 @@ export const CinematicExperience: React.FC = () => {
     };
   }, [isMobile, reducedMotion, applyScrollVisuals]);
 
-  const scrollToDepartments = () => {
+  const scrollToDepartments = (instant = false) => {
     const target = document.getElementById('departments-heading') || document.getElementById('departments');
     if (!target) return;
     const capsule = document.querySelector('.nav-capsule');
     const offset = capsule ? Math.ceil(capsule.getBoundingClientRect().bottom + 20) : 96;
     const top = Math.max(0, Math.round(target.getBoundingClientRect().top + (window.scrollY || 0) - offset));
-    window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
+    window.scrollTo({ top, behavior: instant || reducedMotion ? 'auto' : 'smooth' });
   };
 
   const handleScrollDown = () => {
@@ -480,7 +518,43 @@ export const CinematicExperience: React.FC = () => {
     });
   };
 
-  const show3DFirstFrame = mount3D && webglOk && !reducedMotion && modelReady;
+  const handleLoadProgress = useCallback((pct: number) => {
+    setLoadPct((prev) => Math.max(prev, pct));
+  }, []);
+
+  const handleSceneReady = useCallback(() => {
+    setModelReady(true);
+    setLoadPct(100);
+    setLoaderStatus((prev) => (prev === 'ready' ? 'ready' : 'fading'));
+  }, []);
+
+  const handleSceneError = useCallback(() => {
+    setModelReady(false);
+    setWebglOk(false);
+    setLoaderStatus('error');
+  }, []);
+
+  const handleRetry3D = () => {
+    const ok = checkWebGLAndDevice();
+    setWebglOk(ok);
+    setModelReady(false);
+    setLoadPct(10);
+    setSceneAttemptKey((k) => k + 1);
+    setLoaderStatus(ok ? 'loading' : 'error');
+  };
+
+  const handleContinueWithout3D = () => {
+    document.documentElement.style.overflow = '';
+    setLoaderStatus('ready');
+    requestAnimationFrame(() => scrollToDepartments(true));
+  };
+
+  const loadPhaseText =
+    loadPct < 35
+      ? 'Initializing 3D stage...'
+      : loadPct < 88
+        ? 'Loading STRIDES emblem & runner...'
+        : 'Preparing corridor & initial frame...';
 
   return (
     <section
@@ -523,39 +597,26 @@ export const CinematicExperience: React.FC = () => {
             <div className="exp-canvas-layer" aria-hidden="true">
               <Suspense fallback={null}>
                 <StridesScene3D
+                  key={sceneAttemptKey}
                   scrollProgressRef={scrollProgressRef}
                   isVisible={isVisible}
                   isTabHidden={isTabHidden}
                   isMobile={isMobile}
                   mountCorridor={mountCorridor}
                   departments={publishedDepartments}
-                  onModelReady={() => setModelReady(true)}
-                  onModelError={() => {
-                    setModelReady(false);
-                    setWebglOk(false);
-                  }}
+                  onLoadProgress={handleLoadProgress}
+                  onModelReady={handleSceneReady}
+                  onModelError={handleSceneError}
                 />
               </Suspense>
             </div>
           )}
 
-          <div
-            ref={fallbackLayerRef}
-            className={`exp-fallback-layer ${show3DFirstFrame ? 'is-hidden' : ''}`}
-            aria-hidden="true"
-          >
-            <img
-              src="/assets/strides-hero-fallback.webp"
-              srcSet="/assets/strides-hero-fallback-sm.webp 640w, /assets/strides-hero-fallback.webp 1100w"
-              sizes="(max-width: 760px) 88vw, 62vw"
-              alt=""
-              width={1100}
-              height={412}
-              decoding="sync"
-              fetchPriority="high"
-              className="exp-fallback-img"
-            />
-          </div>
+          {(reducedMotion || (!modelReady && loaderStatus === 'ready')) && (
+            <div className="exp-title-fallback-layer" aria-hidden="true">
+              <p className="exp-hero-title-fallback">{festivalInfo.festival_name}</p>
+            </div>
+          )}
         </div>
 
         {/* Dedicated Hero Copy Band + Countdown Dock */}
@@ -570,7 +631,7 @@ export const CinematicExperience: React.FC = () => {
             <div ref={heroMetaRef} className="exp-hero-meta-group">
               <p className="exp-dates">{festivalInfo.dates_label}</p>
               <div className="exp-hero-actions">
-                <button type="button" className="btn-gold" onClick={scrollToDepartments}>
+                <button type="button" className="btn-gold" onClick={() => scrollToDepartments()}>
                   <Compass size={17} aria-hidden="true" />
                   <span>Explore Departments</span>
                 </button>
@@ -635,6 +696,17 @@ export const CinematicExperience: React.FC = () => {
           </div>
         )}
 
+        {/* Mobile Stable Bottom Featured Department Overlay during Corridor Scroll */}
+        {!reducedMotion && (
+          <div ref={mobileDeptHudRef} className="exp-mobile-dept-hud" aria-hidden="true">
+            <span ref={mobileDeptBadgeRef} className="exp-mobile-dept-hud__badge">
+              Featured
+            </span>
+            <p ref={mobileDeptFestRef} className="exp-mobile-dept-hud__fest" />
+            <p ref={mobileDeptNameRef} className="exp-mobile-dept-hud__name" />
+          </div>
+        )}
+
         {/* Soft White-Gold Portal Bloom + Last-10% Dark Graphite Fade */}
         {!reducedMotion && (
           <>
@@ -654,6 +726,120 @@ export const CinematicExperience: React.FC = () => {
           </>
         )}
       </div>
+
+      {/* Lightweight Initial 3D Loading Overlay (does not auto-scroll or wait for gallery media) */}
+      {loaderStatus !== 'ready' && (
+        <div
+          className={`exp-loader ${loaderStatus === 'fading' ? 'is-fading' : ''}`}
+          role="status"
+          aria-live="polite"
+          aria-label="Preparing STRIDES 2K27 3D experience"
+        >
+          <div className="exp-loader__backdrop" aria-hidden="true">
+            <div className="exp-loader__grid" />
+            <div className="exp-loader__glow" />
+          </div>
+
+          <div className="exp-loader__panel">
+            <div className="exp-loader__crest" aria-hidden="true">
+              <svg className="exp-loader__ring" viewBox="0 0 64 64" fill="none">
+                <circle
+                  cx="32"
+                  cy="32"
+                  r="28"
+                  stroke="rgba(242, 208, 107, 0.16)"
+                  strokeWidth="1.5"
+                />
+                <circle
+                  cx="32"
+                  cy="32"
+                  r="28"
+                  stroke="url(#loaderGoldArc)"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeDasharray="64 116"
+                />
+                <polygon
+                  points="32,16 42,32 32,48 22,32"
+                  stroke="#f2d06b"
+                  strokeWidth="1.4"
+                  fill="rgba(242, 208, 107, 0.08)"
+                />
+                <circle cx="32" cy="32" r="3.5" fill="#fff2bf" />
+                <defs>
+                  <linearGradient id="loaderGoldArc" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#fff4cc" />
+                    <stop offset="0.55" stopColor="#f2d06b" />
+                    <stop offset="1" stopColor="#5898ff" stopOpacity="0.4" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+
+            <div className="exp-loader__kicker">
+              <span className="exp-loader__kicker-line" aria-hidden="true" />
+              <span>{festivalInfo.university_name} · PATHUB</span>
+              <span className="exp-loader__kicker-line" aria-hidden="true" />
+            </div>
+
+            <p className="exp-loader__title">{festivalInfo.festival_name}</p>
+            <p className="exp-loader__subtitle">{festivalInfo.tagline}</p>
+
+            {loaderStatus !== 'error' ? (
+              <>
+                <div className="exp-loader__steps" aria-hidden="true">
+                  <span className={`exp-loader__step ${loadPct >= 10 ? 'is-active' : ''} ${loadPct >= 35 ? 'is-done' : ''}`}>
+                    Stage
+                  </span>
+                  <span className="exp-loader__step-sep" />
+                  <span className={`exp-loader__step ${loadPct >= 35 ? 'is-active' : ''} ${loadPct >= 88 ? 'is-done' : ''}`}>
+                    3D Scene
+                  </span>
+                  <span className="exp-loader__step-sep" />
+                  <span className={`exp-loader__step ${loadPct >= 88 ? 'is-active' : ''} ${loadPct >= 100 ? 'is-done' : ''}`}>
+                    Corridor
+                  </span>
+                </div>
+
+                <div className="exp-loader__progress-wrap">
+                  <div className="exp-loader__track" aria-hidden="true">
+                    <div
+                      className="exp-loader__fill"
+                      style={{ transform: `scaleX(${(loadPct / 100).toFixed(3)})` }}
+                    />
+                  </div>
+                  <div className="exp-loader__meta">
+                    <span className="exp-loader__status-text">{loadPhaseText}</span>
+                    <span className="exp-loader__pct">{loadPct}%</span>
+                  </div>
+                </div>
+
+                <p className="exp-loader__footnote">{festivalInfo.dates_label}</p>
+              </>
+            ) : (
+              <div className="exp-loader__error">
+                <p className="exp-loader__error-text">
+                  Interactive 3D graphics could not be initialized on this browser or GPU session.
+                </p>
+                <div className="exp-loader__actions">
+                  <button type="button" className="btn-gold exp-loader__btn" onClick={handleRetry3D}>
+                    <RotateCcw size={16} aria-hidden="true" />
+                    <span>Retry</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="exp-loader__btn exp-loader__btn--ghost"
+                    onClick={handleContinueWithout3D}
+                  >
+                    <span>Continue to Departments</span>
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 };

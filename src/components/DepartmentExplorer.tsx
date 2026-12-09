@@ -29,6 +29,8 @@ export const DepartmentExplorer: React.FC = () => {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const progressFillRef = useRef<HTMLDivElement | null>(null);
   const mobileRowRef = useRef<HTMLDivElement | null>(null);
+  const cachedOverflowRef = useRef<number>(0);
+  const cachedTravelRef = useRef<number>(400);
 
   useEffect(() => {
     const onOrientation = () => setMobileLockedVh(window.innerHeight);
@@ -94,7 +96,7 @@ export const DepartmentExplorer: React.FC = () => {
     return Math.max(0, Math.ceil(padLeft + trackContentWidth - targetRightX));
   }, []);
 
-  // Pure native sticky panorama driven via passive scroll + rAF (zero GSAP/ScrollTrigger layout shifts or jump)
+  // Pure native sticky panorama driven via passive scroll + rAF (zero GSAP, zero per-frame layout reads, zero card re-renders)
   useEffect(() => {
     const wrapperEl = scrollWrapperRef.current;
     const viewportEl = viewportRef.current;
@@ -106,21 +108,31 @@ export const DepartmentExplorer: React.FC = () => {
       return;
     }
 
+    const applyCardVisuals = (activeIdx: number) => {
+      const cards = trackEl.children;
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i] as HTMLElement;
+        const centered = i === activeIdx;
+        card.classList.toggle('is-centered', centered);
+        const tilt = Math.max(-4, Math.min(4, (i - activeIdx) * 1.5));
+        const scale = centered ? 1 : 0.96;
+        card.style.transform = `perspective(1200px) rotateY(${tilt.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+      }
+    };
+
     const syncStickyPanorama = () => {
-      const stickyEl = wrapperEl.querySelector<HTMLElement>('.dept-panorama-sticky');
       const stickyTop = isMobile ? 74 : 88;
-      const stickyH = stickyEl?.offsetHeight || (isMobile ? mobileStickyHeight : window.innerHeight - stickyTop);
-      const maxTravel = Math.max(1, wrapperEl.offsetHeight - stickyH);
+      const maxTravel = cachedTravelRef.current;
       const rect = wrapperEl.getBoundingClientRect();
-      // Skip transform work when section is far outside viewport
+      // Skip transform work when section is outside viewport
       if (rect.bottom < -120 || rect.top > window.innerHeight + 120) return;
 
       const prog = Math.min(1, Math.max(0, (stickyTop - rect.top) / maxTravel));
-      const dist = measureOverflow();
+      const dist = cachedOverflowRef.current;
 
       trackEl.style.transform = `translate3d(${(-prog * dist).toFixed(1)}px, 0, 0)`;
       if (progressFillRef.current) {
-        progressFillRef.current.style.width = `${Math.max(8, prog * 100).toFixed(1)}%`;
+        progressFillRef.current.style.transform = `scaleX(${Math.max(0.08, prog).toFixed(3)})`;
       }
       const lastIdx = Math.max(0, filtered.length - 1);
       const idx =
@@ -129,6 +141,7 @@ export const DepartmentExplorer: React.FC = () => {
           : Math.min(Math.max(0, lastIdx - 1), Math.round(prog * lastIdx));
       if (idx !== activeIdxRef.current) {
         activeIdxRef.current = idx;
+        applyCardVisuals(idx);
         setActiveIndex(idx);
       }
     };
@@ -148,7 +161,14 @@ export const DepartmentExplorer: React.FC = () => {
       cancelAnimationFrame(recalcRaf);
       recalcRaf = requestAnimationFrame(() => {
         const nextDist = measureOverflow();
+        cachedOverflowRef.current = nextDist;
+        const stickyEl = wrapperEl.querySelector<HTMLElement>('.dept-panorama-sticky');
+        const stickyTop = isMobile ? 74 : 88;
+        const stickyH =
+          stickyEl?.offsetHeight || (isMobile ? mobileStickyHeight : window.innerHeight - stickyTop);
+        cachedTravelRef.current = Math.max(1, wrapperEl.offsetHeight - stickyH);
         setScrollDistance((prev) => (Math.abs(prev - nextDist) > 1 ? nextDist : prev));
+        applyCardVisuals(activeIdxRef.current);
         syncStickyPanorama();
       });
     };
@@ -425,23 +445,14 @@ export const DepartmentExplorer: React.FC = () => {
               }}
             >
               <div ref={trackRef} className="dept-panorama-track">
-                {filtered.map((dept, idx) => {
-                  const isCentered = idx === activeIndex;
-                  const dist = idx - activeIndex;
-                  const tilt = Math.max(-4, Math.min(4, dist * 1.5));
-                  const scale = isCentered ? 1 : 0.96;
-                  return (
-                    <DepartmentCard
-                      key={dept.id}
-                      department={dept}
-                      index={idx}
-                      isCentered={isCentered}
-                      tiltDeg={tilt}
-                      scale={scale}
-                      variant="panorama"
-                    />
-                  );
-                })}
+                {filtered.map((dept, idx) => (
+                  <DepartmentCard
+                    key={dept.id}
+                    department={dept}
+                    index={idx}
+                    variant="panorama"
+                  />
+                ))}
               </div>
             </div>
 
@@ -450,7 +461,7 @@ export const DepartmentExplorer: React.FC = () => {
                 <div
                   ref={progressFillRef}
                   className="dept-progress-fill"
-                  style={{ width: `${Math.max(8, Math.round(((activeIndex + 1) / filtered.length) * 100))}%` }}
+                  style={{ transform: `scaleX(${Math.max(0.08, (activeIndex + 1) / filtered.length).toFixed(3)})` }}
                 />
               </div>
               <div className="dept-panorama-nav">

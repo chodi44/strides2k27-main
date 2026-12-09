@@ -1,10 +1,28 @@
-import React, { Suspense, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { getResponsiveImageUrl } from '../lib/cloudinary';
 import type { Department } from '../types/festival';
+
+type QualityTier = 'high' | 'medium' | 'low';
+
+function measureInitialQualityTier(): QualityTier {
+  if (typeof navigator === 'undefined') return 'high';
+  const cores = navigator.hardwareConcurrency || 4;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const ua = navigator.userAgent || '';
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+
+  if (saveData || (mem !== undefined && mem <= 2) || cores <= 2) {
+    return 'low';
+  }
+  if ((mem !== undefined && mem <= 4) || cores <= 4 || /Android\s+[5-9]\./i.test(ua)) {
+    return 'medium';
+  }
+  return 'high';
+}
 
 interface StridesScene3DProps {
   scrollProgressRef: React.MutableRefObject<number>;
@@ -13,6 +31,7 @@ interface StridesScene3DProps {
   isMobile: boolean;
   mountCorridor?: boolean;
   departments?: Department[];
+  onLoadProgress?: (pct: number) => void;
   onModelReady: () => void;
   onModelError: () => void;
 }
@@ -190,11 +209,13 @@ const StridesLogoModel: React.FC<{
 const RunnerGLBModel: React.FC<{
   scrollProgressRef: React.MutableRefObject<number>;
   isMobile: boolean;
-}> = ({ scrollProgressRef, isMobile }) => {
+  onReady?: () => void;
+}> = ({ scrollProgressRef, isMobile, onReady }) => {
   const { scene, animations } = useGLTF('/models/runner-small.glb');
   const { actions, mixer } = useAnimations(animations, scene);
   const rootRef = useRef<THREE.Group>(null);
   const shadowRef = useRef<THREE.Mesh>(null);
+  const notifiedReadyRef = useRef(false);
 
   useMemo(() => {
     scene.traverse((obj) => {
@@ -220,10 +241,14 @@ const RunnerGLBModel: React.FC<{
       runAction.reset().play();
       runAction.paused = true;
     }
+    if (!notifiedReadyRef.current) {
+      notifiedReadyRef.current = true;
+      onReady?.();
+    }
     return () => {
       runAction?.stop();
     };
-  }, [actions]);
+  }, [actions, onReady]);
 
   useFrame(() => {
     const p = scrollProgressRef.current;
@@ -275,15 +300,15 @@ const RunnerGLBModel: React.FC<{
   );
 };
 
-// Desktop camera path: frames Bay 0 (z=-8.2) cleanly then weaves evenly past every bay down to Bay 4 (z=-20.6)
+// Desktop camera path: frames both left & right stadium walls cleanly with gentle perspective shifts
 const CAM_POS_DESKTOP = [
   new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero centered
   new THREE.Vector3(0, 0.02, 1.45),        // 02 (p=0.12): Forward zoom through dissolving hero
-  new THREE.Vector3(0.32, -0.18, -0.4),    // 03 (p=0.22): Full Bay 0 (#01/#02) & Bay 1 (#03/#04) ahead
-  new THREE.Vector3(-0.95, -0.30, -5.6),   // 04 (p=0.38): Weave left -> spotlights Right Wall #04/#06 & Left Wall #03/#05
-  new THREE.Vector3(0.95, -0.30, -10.2),   // 05 (p=0.54): Weave right -> spotlights Left Wall #05/#07 & Right Wall #06
-  new THREE.Vector3(-0.85, -0.26, -14.6),  // 06 (p=0.68): Weave left -> spotlights Right Wall #08/#10 & Left Wall #07/#09
-  new THREE.Vector3(0.22, -0.16, -17.8),   // 07 (p=0.79): Center framing Bay 4 (#09 & #10) right before gate
+  new THREE.Vector3(0.18, -0.14, -0.5),    // 03 (p=0.20): Balanced Bay 0 & Bay 1 corridor entry
+  new THREE.Vector3(-0.62, -0.22, -5.6),   // 04 (p=0.38): Gentle left weave -> both walls remain in frame
+  new THREE.Vector3(0.62, -0.22, -10.2),   // 05 (p=0.54): Gentle right weave -> Left #05/#07 & Right #06
+  new THREE.Vector3(-0.54, -0.20, -14.6),  // 06 (p=0.68): Gentle left weave -> Right #08/#10 & Left #07/#09
+  new THREE.Vector3(0.14, -0.14, -17.9),   // 07 (p=0.79): Center framing Bay 4 (#09 & #10) right before gate
   new THREE.Vector3(0, -0.12, -21.0),      // 08 (p=0.88): Monumental gate threshold
   new THREE.Vector3(0, -0.12, -27.2),      // 09 (p=1.00): Pass through golden portal
 ];
@@ -291,35 +316,36 @@ const CAM_POS_DESKTOP = [
 const CAM_LOOK_DESKTOP = [
   new THREE.Vector3(0, 0.0, 0),
   new THREE.Vector3(0, 0.04, -3.5),
-  new THREE.Vector3(-0.12, -0.34, -8.5),
-  new THREE.Vector3(0.45, -0.44, -11.5),
-  new THREE.Vector3(-0.45, -0.42, -15.5),
-  new THREE.Vector3(0.38, -0.38, -19.5),
-  new THREE.Vector3(0, -0.22, -23.0),
+  new THREE.Vector3(-0.08, -0.26, -8.5),
+  new THREE.Vector3(0.28, -0.34, -11.5),
+  new THREE.Vector3(-0.28, -0.34, -15.5),
+  new THREE.Vector3(0.24, -0.30, -19.5),
+  new THREE.Vector3(0, -0.20, -23.0),
   new THREE.Vector3(0, -0.05, -26.5),
   new THREE.Vector3(0, -0.05, -33.0),
 ];
 
-// Mobile portrait camera path: frames runner prominently + narrower corridor plaques cleanly inside portrait width
+// Mobile portrait camera path: keeps runner strictly centered (x=0, no camera swinging),
+// elevated slightly higher and farther back so angled left/right plaques stay inside screen edges
 const CAM_POS_MOBILE = [
   new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero
-  new THREE.Vector3(0, 0.02, 1.5),         // 02 (p=0.12): Dissolving Hero transition
-  new THREE.Vector3(0.0, -0.10, 0.2),      // 03 (p=0.20): Runner centered + Bay 0 & Bay 1 walls fit 100% inside portrait view
-  new THREE.Vector3(-0.14, -0.14, -5.2),   // 04 (p=0.38): Pass Bay 0 & Bay 1
-  new THREE.Vector3(0.14, -0.14, -9.8),    // 05 (p=0.54): Pass Bay 2 (#05/#06)
-  new THREE.Vector3(-0.14, -0.12, -14.2),  // 06 (p=0.68): Pass Bay 3 (#07/#08)
-  new THREE.Vector3(0, -0.10, -17.8),      // 07 (p=0.79): Pass Bay 4 (#09/#10) right before gate
-  new THREE.Vector3(0, -0.08, -21.0),      // 08 (p=0.88)
-  new THREE.Vector3(0, -0.08, -27.2),      // 09 (p=1.00)
+  new THREE.Vector3(0, 0.06, 1.5),         // 02 (p=0.12): Dissolving Hero transition
+  new THREE.Vector3(0, 0.22, 0.6),         // 03 (p=0.20): Higher/farther view framing runner + Bay 0 & Bay 1 plaques
+  new THREE.Vector3(0, 0.16, -3.5),        // 04 (p=0.38): Runner centered passing Bay 0 & Bay 1 cleanly in margin
+  new THREE.Vector3(0, 0.16, -7.8),        // 05 (p=0.54): Runner centered framing Bay 2 (#05/#06)
+  new THREE.Vector3(0, 0.14, -11.4),       // 06 (p=0.68): Runner centered framing Bay 3 (#07/#08) inside screen bounds
+  new THREE.Vector3(0, 0.10, -14.8),       // 07 (p=0.79): Runner centered framing Bay 4 (#09/#10) cleanly inside margins
+  new THREE.Vector3(0, 0.02, -19.5),       // 08 (p=0.88): Gate threshold
+  new THREE.Vector3(0, -0.06, -27.2),      // 09 (p=1.00): Portal entry
 ];
 
 const CAM_LOOK_MOBILE = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, 0.02, -3.5),
-  new THREE.Vector3(0.0, -0.24, -8.5),
-  new THREE.Vector3(0.06, -0.28, -12.0),
-  new THREE.Vector3(-0.06, -0.28, -16.0),
-  new THREE.Vector3(0.06, -0.26, -19.8),
+  new THREE.Vector3(0, -0.06, -3.5),
+  new THREE.Vector3(0, -0.22, -8.5),
+  new THREE.Vector3(0, -0.24, -12.0),
+  new THREE.Vector3(0, -0.24, -16.0),
+  new THREE.Vector3(0, -0.22, -19.8),
   new THREE.Vector3(0, -0.18, -23.0),
   new THREE.Vector3(0, -0.05, -26.5),
   new THREE.Vector3(0, -0.05, -33.0),
@@ -599,17 +625,18 @@ const DepartmentWallPlaque: React.FC<{
   rotationY: number;
   scale?: number;
   isMobile?: boolean;
-}> = ({ department, index, position, rotationY, scale = 1, isMobile = false }) => {
+  textureTier: QualityTier;
+}> = ({ department, index, position, rotationY, scale = 1, isMobile = false, textureTier }) => {
   const accent = department.accent_color || '#f2d06b';
   const { gl } = useThree();
   const maxAniso = useMemo(
-    () => Math.min(isMobile ? 4 : 8, gl.capabilities.getMaxAnisotropy()),
-    [gl, isMobile]
+    () => Math.min(textureTier === 'high' ? 8 : textureTier === 'medium' ? 4 : 2, gl.capabilities.getMaxAnisotropy()),
+    [gl, textureTier]
   );
 
   const plaqueTex = useMemo(() => {
-    const texW = isMobile ? 1024 : 1280;
-    const texH = isMobile ? 512 : 640;
+    const texW = textureTier === 'low' ? 768 : isMobile || textureTier === 'medium' ? 1024 : 1280;
+    const texH = texW / 2;
     const scaleFactor = texW / 512;
     const c = document.createElement('canvas');
     c.width = texW;
@@ -740,7 +767,7 @@ const DepartmentWallPlaque: React.FC<{
         cancelled = true;
       },
     };
-  }, [department.festival_name, department.department_name, department.logo_url, department.cover_image_url, accent, index, maxAniso, isMobile]);
+  }, [department.festival_name, department.department_name, department.logo_url, department.cover_image_url, accent, index, maxAniso, isMobile, textureTier]);
 
   useEffect(() => {
     return () => {
@@ -751,20 +778,35 @@ const DepartmentWallPlaque: React.FC<{
 
   return (
     <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      {/* Sleek proportioned dark titanium housing frame */}
-      <mesh position={[0, 0, -0.02]}>
+      {/* Twin cantilevered rear mounting struts so panel sits cleanly forward of architectural wall */}
+      <mesh position={[-0.42, 0, -0.14]}>
+        <boxGeometry args={[0.07, 0.24, 0.2]} />
+        <meshStandardMaterial color="#181f30" metalness={0.82} roughness={0.34} />
+      </mesh>
+      <mesh position={[0.42, 0, -0.14]}>
+        <boxGeometry args={[0.07, 0.24, 0.2]} />
+        <meshStandardMaterial color="#181f30" metalness={0.82} roughness={0.34} />
+      </mesh>
+      {/* Sleek proportioned dark titanium housing frame (back-offset so display plane never z-fights) */}
+      <mesh position={[0, 0, -0.025]}>
         <boxGeometry args={[1.62, 0.84, 0.04]} />
         <meshStandardMaterial color="#1d2436" metalness={0.78} roughness={0.32} />
       </mesh>
       {/* Top glowing accent bar bracket */}
-      <mesh position={[0, 0.44, 0.01]}>
-        <boxGeometry args={[1.1, 0.022, 0.035]} />
+      <mesh position={[0, 0.44, 0.02]}>
+        <boxGeometry args={[1.1, 0.022, 0.032]} />
         <meshBasicMaterial color={accent} />
       </mesh>
-      {/* Illuminated crisp canvas display */}
-      <mesh position={[0, 0, 0.006]}>
+      {/* Illuminated crisp canvas display cleanly separated (+0.029m in front of housing face) */}
+      <mesh position={[0, 0, 0.024]}>
         <planeGeometry args={[1.54, 0.76]} />
-        <meshBasicMaterial map={plaqueTex.tex} toneMapped={false} />
+        <meshBasicMaterial
+          map={plaqueTex.tex}
+          toneMapped={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
     </group>
   );
@@ -775,22 +817,38 @@ const ChoreographedWorld: React.FC<{
   isMobile: boolean;
   mountCorridor: boolean;
   departments: Department[];
-}> = ({ scrollProgressRef, isMobile, mountCorridor, departments }) => {
+  initialQualityTier: QualityTier;
+  qualityTier: QualityTier;
+  precompileTick: number;
+  onRunnerReady?: () => void;
+}> = ({
+  scrollProgressRef,
+  isMobile,
+  mountCorridor,
+  departments,
+  initialQualityTier,
+  qualityTier,
+  precompileTick,
+  onRunnerReady,
+}) => {
   const worldGroupRef = useRef<THREE.Group>(null);
   const fogRef = useRef<THREE.Fog>(null);
-  const { camera, gl } = useThree();
-  const maxAniso = useMemo(() => Math.min(16, gl.capabilities.getMaxAnisotropy()), [gl]);
+  const { camera, gl, scene } = useThree();
+  const maxAniso = useMemo(
+    () => Math.min(initialQualityTier === 'high' ? 12 : initialQualityTier === 'medium' ? 6 : 2, gl.capabilities.getMaxAnisotropy()),
+    [gl, initialQualityTier]
+  );
   const desiredPos = useMemo(() => new THREE.Vector3(), []);
   const desiredLook = useMemo(() => new THREE.Vector3(), []);
-  const baseFov = isMobile ? 54 : 38;
-  const wallHalfW = isMobile ? 1.88 : 3.25;
-  const colHalfW = isMobile ? 1.72 : 3.06;
-  const plaqueHalfW = isMobile ? 1.46 : 2.92;
+  const baseFov = isMobile ? 51 : 38;
+  const wallHalfW = isMobile ? 2.28 : 3.25;
+  const colHalfW = isMobile ? 2.12 : 3.06;
+  const plaqueHalfW = isMobile ? 1.54 : 2.48;
   const railHalfW = isMobile ? 1.18 : 1.85;
   const curbHalfW = isMobile ? 1.56 : 2.52;
   const trackW = isMobile ? 3.12 : 5.0;
-  const archBeamW = isMobile ? 3.85 : 6.5;
-  const archGoldW = isMobile ? 2.6 : 4.2;
+  const archBeamW = isMobile ? 4.65 : 6.5;
+  const archGoldW = isMobile ? 3.2 : 4.2;
 
   const { trackTexture, plazaTexture, wallTexture } = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -895,19 +953,39 @@ const ChoreographedWorld: React.FC<{
   }, [maxAniso]);
 
   const spatialPoints = useMemo(() => {
-    const count = isMobile ? 80 : 140;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
+    const maxCount = 140;
+    const positions = new Float32Array(maxCount * 3);
+    for (let i = 0; i < maxCount; i++) {
       const angle = i * 2.39996;
       const radius = 3.2 + ((i * 23) % 100) / 16;
       positions[i * 3] = Math.cos(angle) * radius;
       positions[i * 3 + 1] = 0.25 + Math.abs(Math.sin(angle)) * radius * 0.62;
-      positions[i * 3 + 2] = -1.2 - (i / count) * 26.5;
+      positions[i * 3 + 2] = -1.2 - (i / maxCount) * 26.5;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     return geo;
-  }, [isMobile]);
+  }, []);
+
+  useEffect(() => {
+    const activeCount = qualityTier === 'high' ? 140 : qualityTier === 'medium' ? 88 : 40;
+    spatialPoints.setDrawRange(0, activeCount);
+  }, [spatialPoints, qualityTier]);
+
+  // Compile shaders & corridor materials during initial loader screen so scrolling never hits a mid-scroll compile stall
+  useEffect(() => {
+    if (!mountCorridor || precompileTick === 0) return;
+    const wg = worldGroupRef.current;
+    const prevVis = wg ? wg.visible : false;
+    if (wg) wg.visible = true;
+    try {
+      gl.compile(scene, camera);
+    } catch {
+      // Ignore precompile fallback safely
+    } finally {
+      if (wg) wg.visible = prevVis;
+    }
+  }, [mountCorridor, precompileTick, gl, scene, camera]);
 
   useEffect(() => {
     return () => {
@@ -926,16 +1004,20 @@ const ChoreographedWorld: React.FC<{
     samplePiecewise(posWaypoints, camT, desiredPos);
     samplePiecewise(lookWaypoints, camT, desiredLook);
 
-    // Smooth camera follows Lenis scroll 1:1 with zero phase jitter relative to runner; subtle bank applied via up vector before lookAt
+    // Smooth camera follows native scroll 1:1; mobile keeps up vector strictly vertical (no disorienting lateral bank)
     camera.position.copy(desiredPos);
-    camera.up.set(desiredPos.x * 0.02, 1, 0).normalize();
+    if (isMobile) {
+      camera.up.set(0, 1, 0);
+    } else {
+      camera.up.set(desiredPos.x * 0.015, 1, 0).normalize();
+    }
     camera.lookAt(desiredLook);
 
-    // Smoothly widen mobile FOV slightly inside corridor while keeping portrait plaques razor-sharp & inside edges
+    // Subtle corridor FOV adjustment without wide-angle edge distortion
     const corridorWide = THREE.MathUtils.smoothstep(p, 0.08, 0.18) * (1 - THREE.MathUtils.smoothstep(p, 0.76, 0.92));
     const rushEnvelope =
       THREE.MathUtils.smoothstep(p, 0.14, 0.4) * (1 - THREE.MathUtils.smoothstep(p, 0.74, 0.92));
-    const targetFov = baseFov + (isMobile ? corridorWide * 6.0 : rushEnvelope * 5.0);
+    const targetFov = baseFov + (isMobile ? corridorWide * 2.5 : rushEnvelope * 4.0);
     const persp = camera as THREE.PerspectiveCamera;
     if (Math.abs(persp.fov - targetFov) > 0.02) {
       persp.fov = targetFov;
@@ -1048,21 +1130,22 @@ const ChoreographedWorld: React.FC<{
             </group>
           ))}
 
-          {/* Unobstructed Branch & Department Festival Logo Plaques evenly filling Bay 0 (z=-8.2) through Bay 4 (z=-20.6 right before gate) */}
+          {/* Unobstructed Branch & Department Festival Logo Plaques cleanly cantilevered forward of walls */}
           {departments.slice(0, 10).map((dept, idx) => {
             const isLeft = idx % 2 === 0;
             const bayIndex = Math.floor(idx / 2);
             const bayZ = -8.2 - bayIndex * 3.1;
-            const yawOffset = isMobile ? 0.62 : 0.36;
+            const yawOffset = isMobile ? 0.72 : 0.44;
             return (
               <DepartmentWallPlaque
                 key={dept.id}
                 department={dept}
                 index={idx}
-                position={[isLeft ? -plaqueHalfW : plaqueHalfW, isMobile ? -0.16 : -0.22, bayZ]}
+                position={[isLeft ? -plaqueHalfW : plaqueHalfW, isMobile ? 0.08 : -0.18, bayZ]}
                 rotationY={isLeft ? Math.PI / 2 - yawOffset : -Math.PI / 2 + yawOffset}
-                scale={isMobile ? 0.78 : 1}
+                scale={isMobile ? 0.68 : 1}
                 isMobile={isMobile}
+                textureTier={initialQualityTier}
               />
             );
           })}
@@ -1080,13 +1163,17 @@ const ChoreographedWorld: React.FC<{
           </points>
 
           <Suspense fallback={null}>
-            <RunnerGLBModel scrollProgressRef={scrollProgressRef} isMobile={isMobile} />
+            <RunnerGLBModel
+              scrollProgressRef={scrollProgressRef}
+              isMobile={isMobile}
+              onReady={onRunnerReady}
+            />
           </Suspense>
           <MechanicalGate3D scrollProgressRef={scrollProgressRef} />
         </group>
       )}
 
-      <Environment resolution={32} frames={1}>
+      <Environment resolution={initialQualityTier === 'high' ? 32 : initialQualityTier === 'medium' ? 24 : 16} frames={1}>
         <mesh scale={30}>
           <sphereGeometry args={[1, 24, 16]} />
           <meshBasicMaterial side={THREE.BackSide} color="#585042" />
@@ -1106,22 +1193,26 @@ const ChoreographedWorld: React.FC<{
           scale={[12, 6, 1]}
           rotation={[Math.PI / 2.4, 0, 0]}
         />
-        <Lightformer
-          form="rect"
-          intensity={1.45}
-          color="#ffa938"
-          position={[-5, 1, 2]}
-          scale={[7, 7, 1]}
-          rotation={[0, Math.PI / 2.5, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.35}
-          color="#cce0fa"
-          position={[5, 1, 2]}
-          scale={[7, 7, 1]}
-          rotation={[0, -Math.PI / 2.5, 0]}
-        />
+        {initialQualityTier !== 'low' && (
+          <>
+            <Lightformer
+              form="rect"
+              intensity={1.45}
+              color="#ffa938"
+              position={[-5, 1, 2]}
+              scale={[7, 7, 1]}
+              rotation={[0, Math.PI / 2.5, 0]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.35}
+              color="#cce0fa"
+              position={[5, 1, 2]}
+              scale={[7, 7, 1]}
+              rotation={[0, -Math.PI / 2.5, 0]}
+            />
+          </>
+        )}
       </Environment>
     </>
   );
@@ -1147,11 +1238,27 @@ class CanvasErrorBoundary extends React.Component<
   }
 }
 
-const SceneWakeup: React.FC<{ isVisible: boolean; isTabHidden: boolean }> = ({
+const SceneWakeupAndAdaptiveMonitor: React.FC<{
+  isVisible: boolean;
+  isTabHidden: boolean;
+  allAssetsMounted: boolean;
+  qualityTier: QualityTier;
+  onQualityDowngrade: (next: QualityTier) => void;
+  onFirstFrameCompiled: () => void;
+}> = ({
   isVisible,
   isTabHidden,
+  allAssetsMounted,
+  qualityTier,
+  onQualityDowngrade,
+  onFirstFrameCompiled,
 }) => {
   const { invalidate, size } = useThree();
+  const readyTicksRef = useRef(0);
+  const firedReadyRef = useRef(false);
+  const sampleCountRef = useRef(0);
+  const sampleTotalMsRef = useRef(0);
+  const adaptedRef = useRef(false);
 
   useEffect(() => {
     if (isVisible && !isTabHidden) {
@@ -1167,6 +1274,38 @@ const SceneWakeup: React.FC<{ isVisible: boolean; isTabHidden: boolean }> = ({
     return () => window.removeEventListener('scroll', onScroll);
   }, [isVisible, isTabHidden, invalidate]);
 
+  useFrame((_state, delta) => {
+    if (allAssetsMounted && !firedReadyRef.current) {
+      readyTicksRef.current += 1;
+      if (readyTicksRef.current >= 2) {
+        firedReadyRef.current = true;
+        onFirstFrameCompiled();
+      }
+      return;
+    }
+
+    // Adapt 3D quality downward only if measured active frames exceed GPU/CPU budget
+    if (firedReadyRef.current && !adaptedRef.current && isVisible && !isTabHidden) {
+      const ms = delta * 1000;
+      if (ms > 0 && ms < 250) {
+        sampleCountRef.current += 1;
+        // Skip first 6 ticks to allow steady state
+        if (sampleCountRef.current > 6) {
+          sampleTotalMsRef.current += ms;
+          if (sampleCountRef.current >= 36) {
+            const avgMs = sampleTotalMsRef.current / 30;
+            adaptedRef.current = true;
+            if (avgMs > 40 && qualityTier !== 'low') {
+              onQualityDowngrade('low');
+            } else if (avgMs > 28 && qualityTier === 'high') {
+              onQualityDowngrade('medium');
+            }
+          }
+        }
+      }
+    }
+  });
+
   return null;
 };
 
@@ -1177,11 +1316,52 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   isMobile,
   mountCorridor = true,
   departments = [],
+  onLoadProgress,
   onModelReady,
   onModelError,
 }) => {
   const frameloop = isVisible && !isTabHidden ? 'always' : 'never';
   const cleanupContextRef = useRef<(() => void) | null>(null);
+  const [initialQualityTier] = useState<QualityTier>(() => measureInitialQualityTier());
+  const [qualityTier, setQualityTier] = useState<QualityTier>(initialQualityTier);
+  const [heroReady, setHeroReady] = useState(false);
+  const [runnerReady, setRunnerReady] = useState(!mountCorridor);
+  const [precompileTick, setPrecompileTick] = useState(0);
+  const signaledReadyRef = useRef(false);
+
+  const allAssetsMounted = heroReady && (!mountCorridor || runnerReady);
+
+  useEffect(() => {
+    const prevOnProgress = THREE.DefaultLoadingManager.onProgress;
+    const prevOnLoad = THREE.DefaultLoadingManager.onLoad;
+    const prevOnError = THREE.DefaultLoadingManager.onError;
+
+    THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
+      if (total > 0) {
+        const pct = Math.min(88, Math.max(10, Math.round((loaded / total) * 84)));
+        onLoadProgress?.(pct);
+      }
+    };
+    THREE.DefaultLoadingManager.onLoad = () => {
+      onLoadProgress?.(92);
+    };
+    THREE.DefaultLoadingManager.onError = () => {
+      onModelError();
+    };
+
+    return () => {
+      THREE.DefaultLoadingManager.onProgress = prevOnProgress;
+      THREE.DefaultLoadingManager.onLoad = prevOnLoad;
+      THREE.DefaultLoadingManager.onError = prevOnError;
+    };
+  }, [onLoadProgress, onModelError]);
+
+  useEffect(() => {
+    if (allAssetsMounted) {
+      onLoadProgress?.(95);
+      setPrecompileTick((t) => t + 1);
+    }
+  }, [allAssetsMounted, onLoadProgress]);
 
   useEffect(() => {
     return () => {
@@ -1189,13 +1369,25 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
     };
   }, []);
 
+  const handleHeroReady = useCallback(() => setHeroReady(true), []);
+  const handleRunnerReady = useCallback(() => setRunnerReady(true), []);
+  const handleFirstFrameCompiled = useCallback(() => {
+    if (signaledReadyRef.current) return;
+    signaledReadyRef.current = true;
+    onLoadProgress?.(100);
+    onModelReady();
+  }, [onLoadProgress, onModelReady]);
+
+  const dprSetting: number | [number, number] =
+    qualityTier === 'high' ? [1, 1.5] : qualityTier === 'medium' ? [1, 1.25] : 1;
+
   return (
     <CanvasErrorBoundary onError={onModelError}>
       <Canvas
-        dpr={isMobile ? [1, 1.25] : [1, 1.6]}
-        camera={{ position: [0, 0, 3.2], fov: isMobile ? 54 : 38, near: 0.1, far: 75 }}
+        dpr={dprSetting}
+        camera={{ position: [0, 0, 3.2], fov: isMobile ? 51 : 38, near: 0.1, far: 75 }}
         frameloop={frameloop}
-        gl={{ antialias: true, powerPreference: 'default', alpha: true }}
+        gl={{ antialias: qualityTier !== 'low', powerPreference: 'default', alpha: true }}
         onCreated={({ gl, invalidate }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.04;
@@ -1214,18 +1406,29 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
         }}
         style={{ width: '100%', height: '100%', display: 'block' }}
       >
-        <SceneWakeup isVisible={isVisible} isTabHidden={isTabHidden} />
+        <SceneWakeupAndAdaptiveMonitor
+          isVisible={isVisible}
+          isTabHidden={isTabHidden}
+          allAssetsMounted={allAssetsMounted}
+          qualityTier={qualityTier}
+          onQualityDowngrade={setQualityTier}
+          onFirstFrameCompiled={handleFirstFrameCompiled}
+        />
         <ChoreographedWorld
           scrollProgressRef={scrollProgressRef}
           isMobile={isMobile}
           mountCorridor={mountCorridor}
           departments={departments}
+          initialQualityTier={initialQualityTier}
+          qualityTier={qualityTier}
+          precompileTick={precompileTick}
+          onRunnerReady={handleRunnerReady}
         />
         <Suspense fallback={null}>
           <StridesLogoModel
             scrollProgressRef={scrollProgressRef}
             isMobile={isMobile}
-            onReady={onModelReady}
+            onReady={handleHeroReady}
           />
         </Suspense>
       </Canvas>
