@@ -27,6 +27,7 @@ interface SpotlightCardPlayerProps {
   title: string;
   festivalName: string;
   departmentName: string;
+  fallbackPosterUrl?: string;
   aspectHint: 'landscape' | 'portrait';
   onOpenFullscreen: () => void;
 }
@@ -36,6 +37,7 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
   title,
   festivalName,
   departmentName,
+  fallbackPosterUrl,
   onOpenFullscreen,
 }) => {
   const mediaContainerRef = useRef<HTMLDivElement | null>(null);
@@ -44,11 +46,16 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
   const [isActivated, setIsActivated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [posterFailed, setPosterFailed] = useState(false);
   const parsed = useMemo(() => parseVideoUrl(item.url), [item.url]);
-  const posterUrl = useMemo(
+  const cloudinaryPosterUrl = useMemo(
     () => (parsed?.kind === 'direct' ? getVideoPosterUrl(parsed.embedUrl, 720) : undefined),
     [parsed]
   );
+  const previewSrc =
+    (!posterFailed && cloudinaryPosterUrl) ||
+    fallbackPosterUrl ||
+    '/assets/strides-official-poster.webp';
   const optimizedVideoUrl = useMemo(
     () => (parsed?.kind === 'direct' ? getOptimizedVideoUrl(parsed.embedUrl, 720) : undefined),
     [parsed]
@@ -138,7 +145,7 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
               <video
                 ref={videoRef}
                 src={optimizedVideoUrl}
-                poster={posterUrl}
+                poster={previewSrc}
                 muted={muted}
                 playsInline
                 autoPlay
@@ -167,26 +174,18 @@ const SpotlightCardPlayer: React.FC<SpotlightCardPlayerProps> = ({
                 }}
                 aria-label={`Play ${title}`}
               >
-                {posterUrl ? (
-                  <img
-                    src={posterUrl}
-                    alt={`${festivalName} — ${title} preview`}
-                    loading="lazy"
-                    decoding="async"
-                    width={405}
-                    height={720}
-                    className="spotlight-card__poster-img"
-                  />
-                ) : (
-                  <video
-                    src={optimizedVideoUrl}
-                    muted
-                    playsInline
-                    preload="none"
-                    aria-hidden="true"
-                    className="spotlight-card__video"
-                  />
-                )}
+                <img
+                  src={previewSrc}
+                  alt={`${festivalName} — ${title} preview`}
+                  loading="eager"
+                  decoding="async"
+                  width={405}
+                  height={720}
+                  className="spotlight-card__poster-img"
+                  onError={() => {
+                    if (!posterFailed) setPosterFailed(true);
+                  }}
+                />
               </div>
             )}
 
@@ -455,6 +454,7 @@ export const DepartmentSpotlight: React.FC = () => {
                   title={meta.title}
                   festivalName={meta.department?.festival_name || 'Department Fest'}
                   departmentName={meta.department?.department_name || 'Participating Department'}
+                  fallbackPosterUrl={meta.department?.cover_image_url || meta.department?.logo_url || undefined}
                   aspectHint={meta.aspectHint}
                   onOpenFullscreen={() => openFullscreen(vid.id)}
                 />

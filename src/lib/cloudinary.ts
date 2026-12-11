@@ -33,7 +33,8 @@ export function getVideoPosterUrl(url: string, width = 720): string | undefined 
   const cleaned = rest
     .replace(/^[^/]*(?:f_auto|vc_|so_|w_|q_)[^/]*\//, '')
     .replace(/\.(mp4|webm|mov|m4v)(\?.*)?$/i, '.jpg');
-  return `${prefix}/video/upload/so_0.7,w_${width},c_limit,f_auto,q_auto/${cleaned}`;
+  // 2.5s offset avoids initial fade-from-black frames while staying quick to seek on Cloudinary
+  return `${prefix}/video/upload/so_2.5,w_${width},c_limit,f_auto,q_auto/${cleaned}`;
 }
 
 /**

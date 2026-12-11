@@ -9,6 +9,7 @@ interface LeadershipSectionProps {
 
 interface LeadershipProfile {
   id: string;
+  patronTitle?: string;
   name: string;
   role: string;
   photo: string;
@@ -19,11 +20,12 @@ interface LeadershipProfile {
 const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
   {
     id: 'krishna-rao',
+    patronTitle: 'Chief Patron',
     name: 'Dr. P. Krishna Rao',
-    role: 'Chairman',
+    role: 'Chancellor',
     photo: '/assets/leadership/Dr-P-Krishna-Rao-Chairman.webp',
     photoPosition: 'center 15%',
-    bio: 'Dr. P. Krishna Rao serves as Chairman and chief mentor of the Pragati group of educational institutions. His work focuses on academic quality, institutional development, and student welfare.',
+    bio: 'Dr. P. Krishna Rao serves as Chancellor and chief mentor of the Pragati group of educational institutions. His work focuses on academic quality, institutional development, and student welfare.',
   },
   {
     id: 'haranatha-babu',
@@ -43,14 +45,16 @@ const INSTITUTIONAL_LEADERSHIP: LeadershipProfile[] = [
   },
   {
     id: 'satyanarayana',
+    patronTitle: 'Patron',
     name: 'Dr. K. Satyanarayana',
-    role: 'Director (Academics)',
+    role: 'Registrar I/c',
     photo: '/assets/leadership/Dr-K-Satyanarayana-Director-Academics.webp',
     photoPosition: 'center 18%',
     bio: 'Dr. K. Satyanarayana brings teaching, industry, and academic leadership experience to his role. His background includes electrical and electronics engineering, with research interests in power electronic drives and control techniques.',
   },
   {
     id: 'naresh',
+    patronTitle: 'Patron',
     name: 'Dr. G. Naresh',
     role: 'Principal',
     photo: '/assets/leadership/Dr-G-Naresh-Principal.webp',
@@ -129,8 +133,11 @@ export const LeadershipSection: React.FC<LeadershipSectionProps> = ({ standalone
               </div>
 
               <div className="leader-card__body">
-                <span className="leader-card__role">{leader.role}</span>
+                {leader.patronTitle && (
+                  <span className="leader-card__patron">{leader.patronTitle}</span>
+                )}
                 <h3 className="leader-card__name">{leader.name}</h3>
+                <span className="leader-card__role">{leader.role}</span>
                 <p className="leader-card__bio">{leader.bio}</p>
               </div>
             </article>

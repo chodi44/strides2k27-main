@@ -12,11 +12,16 @@ export const Header: React.FC = () => {
 
   useEffect(() => {
     let rafId = 0;
+    let cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+    const measureMax = () => {
+      cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    };
+
     const updateProgress = () => {
       rafId = 0;
-      const doc = document.documentElement;
-      const max = doc.scrollHeight - window.innerHeight;
-      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      const ratio =
+        cachedMaxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / cachedMaxScroll)) : 0;
       if (progressBarRef.current) {
         progressBarRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
       }
@@ -25,10 +30,21 @@ export const Header: React.FC = () => {
       if (rafId) return;
       rafId = requestAnimationFrame(updateProgress);
     };
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            measureMax();
+            scheduleProgress();
+          })
+        : null;
+    ro?.observe(document.documentElement);
+
     updateProgress();
     window.addEventListener('scroll', scheduleProgress, { passive: true });
     window.addEventListener('resize', scheduleProgress, { passive: true });
     return () => {
+      ro?.disconnect();
       cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', scheduleProgress);
       window.removeEventListener('resize', scheduleProgress);
@@ -115,6 +131,9 @@ export const Header: React.FC = () => {
           </a>
           <a href="/#departments" onClick={(e) => handleNavClick(e, '#departments')}>
             Departments
+          </a>
+          <a href="/#gallery" onClick={(e) => handleNavClick(e, '#gallery')}>
+            Gallery
           </a>
           <Link to="/leadership" onClick={() => setMenuOpen(false)}>
             Institutional Leadership

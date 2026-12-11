@@ -1,6 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, useAnimations, useGLTF } from '@react-three/drei';
+import { Environment, Lightformer, useAnimations, useGLTF, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { getResponsiveImageUrl } from '../lib/cloudinary';
@@ -26,6 +26,7 @@ function measureInitialQualityTier(): QualityTier {
 
 interface StridesScene3DProps {
   scrollProgressRef: React.MutableRefObject<number>;
+  invalidateRef?: React.MutableRefObject<(() => void) | null>;
   isVisible: boolean;
   isTabHidden: boolean;
   isMobile: boolean;
@@ -76,7 +77,11 @@ const StridesLogoModel: React.FC<{
           mat.roughness = 0.34;
           mat.envMapIntensity = 1.05;
           mat.fog = false;
-          mat.emissive = new THREE.Color('#000000');
+          // Pre-enable transparency flag once on mount so scroll fade never forces mid-scroll shader recompiles
+          mat.transparent = true;
+          mat.depthWrite = true;
+          mat.opacity = 1;
+          mat.needsUpdate = true;
           mat.emissiveIntensity = 0;
           mat.needsUpdate = true;
           mesh.material = mat;
@@ -146,12 +151,15 @@ const StridesLogoModel: React.FC<{
     const onPointerMove = (e: PointerEvent) => {
       pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointerRef.current.y = (e.clientY / window.innerHeight) * 2 - 1;
+      if (scrollProgressRef.current < 0.05) {
+        invalidate();
+      }
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     return () => window.removeEventListener('pointermove', onPointerMove);
-  }, [isMobile]);
+  }, [isMobile, scrollProgressRef, invalidate]);
 
-  useFrame((state, delta) => {
+  useFrame((_state, delta) => {
     if (!hasNotifiedReadyRef.current) {
       hasNotifiedReadyRef.current = true;
       onReady();
@@ -161,13 +169,11 @@ const StridesLogoModel: React.FC<{
     if (!group) return;
 
     const p = scrollProgressRef.current;
-    const t = state.clock.elapsedTime;
 
     // Zoom forward smoothly into & past STRIDES 2K27 while dissolving cleanly into the cyber-corridor (p = 0.015 -> 0.105)
     const fadeT = THREE.MathUtils.smoothstep(p, 0.015, 0.105);
     const heroFade = 1 - fadeT;
     const baseLift = (isMobile ? 0.25 : 0.14) - fadeT * 0.07;
-    const idleY = baseLift + Math.sin(t * 1.1) * 0.01 * Math.max(0, 1 - p * 8);
     const px = isMobile
       ? 0
       : THREE.MathUtils.clamp(pointerRef.current.x * 0.055, -0.055, 0.055) * Math.max(0, 1 - p * 8);
@@ -180,19 +186,22 @@ const StridesLogoModel: React.FC<{
     group.scale.setScalar(fitScale * zoomScale);
 
     for (const mat of materialsRef.current) {
-      const needAlpha = heroFade < 0.99;
-      if (mat.transparent !== needAlpha) {
-        mat.transparent = needAlpha;
-        mat.depthWrite = !needAlpha;
-        mat.needsUpdate = true;
-      }
+      mat.depthWrite = heroFade >= 0.99;
       mat.opacity = heroFade;
     }
 
-    const damp = 1 - Math.exp(-6 * delta);
+    const damp = isMobile ? 1 : 1 - Math.exp(-6 * delta);
     group.rotation.y += (px - group.rotation.y) * damp;
     group.rotation.x += (py - group.rotation.x) * damp;
-    group.position.y += (idleY - group.position.y) * damp;
+    group.position.y += (baseLift - group.position.y) * damp;
+
+    if (
+      !isMobile &&
+      p < 0.05 &&
+      (Math.abs(px - group.rotation.y) > 0.002 || Math.abs(py - group.rotation.x) > 0.002)
+    ) {
+      invalidate();
+    }
   });
 
   return (
@@ -255,11 +264,11 @@ const RunnerGLBModel: React.FC<{
     const root = rootRef.current;
     if (!root) return;
 
-    const active = p >= 0.085 && p <= 0.89;
+    const active = p >= 0.08 && p <= 0.87;
     root.visible = active;
     if (!active) return;
 
-    const journeyT = THREE.MathUtils.clamp((p - 0.09) / 0.74, 0, 1);
+    const journeyT = THREE.MathUtils.clamp((p - 0.085) / 0.62, 0, 1);
     const travelZ = -1.6 - journeyT * 21.2;
     root.position.set(0, -1.34, travelZ);
 
@@ -300,17 +309,17 @@ const RunnerGLBModel: React.FC<{
   );
 };
 
-// Desktop camera path: frames both left & right stadium walls cleanly with gentle perspective shifts
+// Desktop camera path: weaves calmly past wall plaques, pauses smoothly inside doorway framing full wall-mounted poster
 const CAM_POS_DESKTOP = [
   new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero centered
-  new THREE.Vector3(0, 0.02, 1.45),        // 02 (p=0.12): Forward zoom through dissolving hero
-  new THREE.Vector3(0.18, -0.14, -0.5),    // 03 (p=0.20): Balanced Bay 0 & Bay 1 corridor entry
-  new THREE.Vector3(-0.62, -0.22, -5.6),   // 04 (p=0.38): Gentle left weave -> both walls remain in frame
-  new THREE.Vector3(0.62, -0.22, -10.2),   // 05 (p=0.54): Gentle right weave -> Left #05/#07 & Right #06
-  new THREE.Vector3(-0.54, -0.20, -14.6),  // 06 (p=0.68): Gentle left weave -> Right #08/#10 & Left #07/#09
-  new THREE.Vector3(0.14, -0.14, -17.9),   // 07 (p=0.79): Center framing Bay 4 (#09 & #10) right before gate
-  new THREE.Vector3(0, -0.12, -21.0),      // 08 (p=0.88): Monumental gate threshold
-  new THREE.Vector3(0, -0.12, -27.2),      // 09 (p=1.00): Pass through golden portal
+  new THREE.Vector3(0, 0.02, 1.45),        // 02 (p=0.10): Forward zoom through dissolving hero
+  new THREE.Vector3(0.18, -0.14, -0.5),    // 03 (p=0.17): Balanced Bay 0 & Bay 1 corridor entry
+  new THREE.Vector3(-0.62, -0.22, -5.6),   // 04 (p=0.31): Gentle left weave
+  new THREE.Vector3(0.62, -0.22, -10.2),   // 05 (p=0.44): Gentle right weave
+  new THREE.Vector3(-0.54, -0.20, -14.6),  // 06 (p=0.56): Gentle left weave
+  new THREE.Vector3(0.10, -0.04, -18.2),   // 07 (p=0.66): Approach doorway as runner nears threshold
+  new THREE.Vector3(0, 0.48, -21.8),       // 08 (p=0.75): Doors open -> look cleanly above runner at poster
+  new THREE.Vector3(0, 0.92, -23.7),       // 09 (p=0.86): Poster centered inside doorway with comfortable margins
 ];
 
 const CAM_LOOK_DESKTOP = [
@@ -320,47 +329,46 @@ const CAM_LOOK_DESKTOP = [
   new THREE.Vector3(0.28, -0.34, -11.5),
   new THREE.Vector3(-0.28, -0.34, -15.5),
   new THREE.Vector3(0.24, -0.30, -19.5),
-  new THREE.Vector3(0, -0.20, -23.0),
-  new THREE.Vector3(0, -0.05, -26.5),
-  new THREE.Vector3(0, -0.05, -33.0),
+  new THREE.Vector3(0, -0.12, -23.5),
+  new THREE.Vector3(0, 0.88, -27.2),
+  new THREE.Vector3(0, 1.00, -27.2),
 ];
 
-// Mobile portrait camera path: keeps runner strictly centered (x=0, no camera swinging),
-// elevated slightly higher and farther back so angled left/right plaques stay inside screen edges
+// Mobile portrait camera path: centered runner (`x=0`), pulls back smoothly (`z=-19.5`) so runner stays well-proportioned below the full 1024x580 wall-mounted poster
 const CAM_POS_MOBILE = [
   new THREE.Vector3(0, 0.0, 3.2),          // 01 (p=0.00): Hero
-  new THREE.Vector3(0, 0.06, 1.5),         // 02 (p=0.12): Dissolving Hero transition
-  new THREE.Vector3(0, 0.22, 0.6),         // 03 (p=0.20): Higher/farther view framing runner + Bay 0 & Bay 1 plaques
-  new THREE.Vector3(0, 0.16, -3.5),        // 04 (p=0.38): Runner centered passing Bay 0 & Bay 1 cleanly in margin
-  new THREE.Vector3(0, 0.16, -7.8),        // 05 (p=0.54): Runner centered framing Bay 2 (#05/#06)
-  new THREE.Vector3(0, 0.14, -11.4),       // 06 (p=0.68): Runner centered framing Bay 3 (#07/#08) inside screen bounds
-  new THREE.Vector3(0, 0.10, -14.8),       // 07 (p=0.79): Runner centered framing Bay 4 (#09/#10) cleanly inside margins
-  new THREE.Vector3(0, 0.02, -19.5),       // 08 (p=0.88): Gate threshold
-  new THREE.Vector3(0, -0.06, -27.2),      // 09 (p=1.00): Portal entry
+  new THREE.Vector3(0, 0.10, 1.5),         // 02 (p=0.10): Dissolving Hero transition
+  new THREE.Vector3(0, 0.28, 0.6),         // 03 (p=0.17): Runner + staggered Bay 0 uncropped in 360px-430px
+  new THREE.Vector3(0, 0.26, -2.8),        // 04 (p=0.31): Passing Bay 0 -> staggered Bay 1
+  new THREE.Vector3(0, 0.25, -6.5),        // 05 (p=0.44): Passing Bay 1 -> staggered Bay 2
+  new THREE.Vector3(0, 0.25, -9.8),        // 06 (p=0.56): Passing Bay 2 -> staggered Bay 3
+  new THREE.Vector3(0, 0.28, -13.1),       // 07 (p=0.66): Passing Bay 3 -> staggered Bay 4 before gate
+  new THREE.Vector3(0, 0.58, -18.9),       // 08 (p=0.75): Doors opening -> gentler final zoom keeping runner proportional
+  new THREE.Vector3(0, 0.72, -19.5),       // 09 (p=0.86): Full poster centered cleanly above well-framed runner
 ];
 
 const CAM_LOOK_MOBILE = [
   new THREE.Vector3(0, 0.0, 0),
-  new THREE.Vector3(0, -0.06, -3.5),
-  new THREE.Vector3(0, -0.22, -8.5),
-  new THREE.Vector3(0, -0.24, -12.0),
-  new THREE.Vector3(0, -0.24, -16.0),
-  new THREE.Vector3(0, -0.22, -19.8),
-  new THREE.Vector3(0, -0.18, -23.0),
-  new THREE.Vector3(0, -0.05, -26.5),
-  new THREE.Vector3(0, -0.05, -33.0),
+  new THREE.Vector3(0, -0.02, -3.5),
+  new THREE.Vector3(0, -0.08, -8.5),
+  new THREE.Vector3(0, -0.10, -12.0),
+  new THREE.Vector3(0, -0.10, -16.0),
+  new THREE.Vector3(0, -0.10, -19.8),
+  new THREE.Vector3(0, -0.04, -24.0),
+  new THREE.Vector3(0, 0.72, -27.2),
+  new THREE.Vector3(0, 0.86, -27.2),
 ];
 
 function mapScrollToCamT(p: number): number {
   const s = 1 / 8;
-  if (p <= 0.12) return (p / 0.12) * s;
-  if (p <= 0.20) return s + ((p - 0.12) / 0.08) * s;
-  if (p <= 0.38) return 2 * s + ((p - 0.20) / 0.18) * s;
-  if (p <= 0.54) return 3 * s + ((p - 0.38) / 0.16) * s;
-  if (p <= 0.68) return 4 * s + ((p - 0.54) / 0.14) * s;
-  if (p <= 0.79) return 5 * s + ((p - 0.68) / 0.11) * s;
-  if (p <= 0.88) return 6 * s + ((p - 0.79) / 0.09) * s;
-  return 7 * s + ((p - 0.88) / 0.12) * s;
+  if (p <= 0.10) return (p / 0.10) * s;
+  if (p <= 0.17) return s + ((p - 0.10) / 0.07) * s;
+  if (p <= 0.31) return 2 * s + ((p - 0.17) / 0.14) * s;
+  if (p <= 0.44) return 3 * s + ((p - 0.31) / 0.13) * s;
+  if (p <= 0.56) return 4 * s + ((p - 0.44) / 0.12) * s;
+  if (p <= 0.66) return 5 * s + ((p - 0.56) / 0.10) * s;
+  if (p <= 0.75) return 6 * s + ((p - 0.66) / 0.09) * s;
+  return 7 * s + ((p - 0.75) / 0.12) * s;
 }
 
 function easeInOutCubic(x: number): number {
@@ -378,28 +386,47 @@ function samplePiecewise(points: THREE.Vector3[], t: number, out: THREE.Vector3)
 
 const MechanicalGate3D: React.FC<{
   scrollProgressRef: React.MutableRefObject<number>;
-}> = ({ scrollProgressRef }) => {
+  onReady?: () => void;
+}> = ({ scrollProgressRef, onReady }) => {
   const leftDoorRef = useRef<THREE.Group>(null);
   const rightDoorRef = useRef<THREE.Group>(null);
   const chamberLightRef = useRef<THREE.PointLight>(null);
   const floorSpillLightRef = useRef<THREE.SpotLight>(null);
+  const { gl } = useThree();
+  const notifiedRef = useRef(false);
+
+  const posterTex = useTexture('/assets/strides-official-poster.webp');
+
+  useEffect(() => {
+    posterTex.colorSpace = THREE.SRGBColorSpace;
+    posterTex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    posterTex.generateMipmaps = true;
+    posterTex.minFilter = THREE.LinearMipmapLinearFilter;
+    posterTex.magFilter = THREE.LinearFilter;
+    posterTex.needsUpdate = true;
+    if (!notifiedRef.current) {
+      notifiedRef.current = true;
+      onReady?.();
+    }
+  }, [posterTex, gl, onReady]);
 
   useFrame(() => {
     const p = scrollProgressRef.current;
-    const doorOpen = easeInOutCubic((p - 0.74) / 0.15);
+    const doorOpen = easeInOutCubic((p - 0.62) / 0.13);
     const slideX = 0.73 + doorOpen * 1.52;
     if (leftDoorRef.current) leftDoorRef.current.position.x = -slideX;
     if (rightDoorRef.current) rightDoorRef.current.position.x = slideX;
 
+    // Gentle architectural chamber illumination (kept moderate so poster colors remain true with zero washout)
     if (chamberLightRef.current) {
-      chamberLightRef.current.intensity = 1.6 + doorOpen * 7.5;
+      chamberLightRef.current.intensity = 1.2 + doorOpen * 2.2;
     }
     if (floorSpillLightRef.current) {
-      floorSpillLightRef.current.intensity = 1.2 + doorOpen * 14.0;
+      floorSpillLightRef.current.intensity = 1.0 + doorOpen * 3.2;
     }
   });
 
-  const { brushedTex, portalGlowTex, rayGlowTex } = useMemo(() => {
+  const { brushedTex, portalGlowTex } = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 128;
@@ -424,48 +451,27 @@ const MechanicalGate3D: React.FC<{
     const pctx = pc.getContext('2d');
     if (pctx) {
       const grad = pctx.createRadialGradient(128, 128, 8, 128, 128, 126);
-      grad.addColorStop(0, 'rgba(255, 250, 224, 1)');
-      grad.addColorStop(0.35, 'rgba(255, 228, 152, 0.72)');
-      grad.addColorStop(0.7, 'rgba(242, 190, 82, 0.22)');
+      grad.addColorStop(0, 'rgba(255, 244, 210, 0.38)');
+      grad.addColorStop(0.55, 'rgba(242, 198, 92, 0.18)');
       grad.addColorStop(1, 'rgba(242, 190, 82, 0)');
       pctx.fillStyle = grad;
       pctx.fillRect(0, 0, 256, 256);
     }
     const portalTex = new THREE.CanvasTexture(pc);
 
-    const rc = document.createElement('canvas');
-    rc.width = 128;
-    rc.height = 256;
-    const rctx = rc.getContext('2d');
-    if (rctx) {
-      const horiz = rctx.createLinearGradient(0, 0, 128, 0);
-      horiz.addColorStop(0, 'rgba(255, 236, 176, 0)');
-      horiz.addColorStop(0.5, 'rgba(255, 236, 176, 0.9)');
-      horiz.addColorStop(1, 'rgba(255, 236, 176, 0)');
-      rctx.fillStyle = horiz;
-      rctx.fillRect(0, 0, 128, 256);
-
-      rctx.globalCompositeOperation = 'destination-in';
-      const vert = rctx.createLinearGradient(0, 0, 0, 256);
-      vert.addColorStop(0, 'rgba(255,255,255,0)');
-      vert.addColorStop(0.35, 'rgba(255,255,255,1)');
-      vert.addColorStop(0.85, 'rgba(255,255,255,0.45)');
-      vert.addColorStop(1, 'rgba(255,255,255,0)');
-      rctx.fillStyle = vert;
-      rctx.fillRect(0, 0, 128, 256);
-    }
-    const rayTex = new THREE.CanvasTexture(rc);
-
-    return { brushedTex: brushed, portalGlowTex: portalTex, rayGlowTex: rayTex };
+    return { brushedTex: brushed, portalGlowTex: portalTex };
   }, []);
 
   useEffect(() => {
     return () => {
       brushedTex.dispose();
       portalGlowTex.dispose();
-      rayGlowTex.dispose();
     };
-  }, [brushedTex, portalGlowTex, rayGlowTex]);
+  }, [brushedTex, portalGlowTex]);
+
+  // Exact 1024x580 (1.7655:1) official poster dimensions centered in upper doorway above runner
+  const posterW = 2.16;
+  const posterH = posterW / (1024 / 580);
 
   const frameMatProps = { color: '#2b2f3a', metalness: 0.76, roughness: 0.36, bumpMap: brushedTex, bumpScale: 0.015 };
   const doorMatProps = { color: '#232630', metalness: 0.82, roughness: 0.32, bumpMap: brushedTex, bumpScale: 0.018 };
@@ -556,33 +562,45 @@ const MechanicalGate3D: React.FC<{
         </mesh>
       </group>
 
-      {/* Soft radial volumetric portal aura + feathered light rays behind the mechanical doors */}
-      <mesh position={[0, 0.25, -3.2]}>
-        <planeGeometry args={[6.4, 6.4]} />
+      {/* Dark architectural chamber back wall behind the opening doors */}
+      <mesh position={[0, 0.25, -2.32]}>
+        <planeGeometry args={[8.4, 5.2]} />
+        <meshStandardMaterial color="#111623" metalness={0.28} roughness={0.78} />
+      </mesh>
+
+      {/* Subtle warm halo around back wall edges (behind poster, zero glare over poster surface) */}
+      <mesh position={[0, 0.64, -2.29]}>
+        <planeGeometry args={[4.4, 3.2]} />
         <meshBasicMaterial
           map={portalGlowTex}
           transparent
-          opacity={0.95}
-          blending={THREE.AdditiveBlending}
+          opacity={0.45}
           depthWrite={false}
         />
       </mesh>
-      {[-0.45, -0.18, 0.18, 0.45].map((rot, idx) => (
-        <mesh key={`ray-${idx}`} position={[rot * 1.4, 0.35, -2.4]} rotation={[0, 0, rot]}>
-          <planeGeometry args={[0.95, 4.8]} />
+
+      {/* Wall-mounted Official STRIDES 2K27 Poster slightly in front of back wall (z=-2.21) to prevent z-fighting */}
+      <group position={[0, 0.64, -2.21]}>
+        <mesh position={[0, 0, -0.02]}>
+          <boxGeometry args={[posterW + 0.08, posterH + 0.08, 0.03]} />
+          <meshStandardMaterial color="#1a2133" metalness={0.78} roughness={0.34} />
+        </mesh>
+        <mesh position={[0, 0, 0.008]}>
+          <planeGeometry args={[posterW, posterH]} />
           <meshBasicMaterial
-            map={rayGlowTex}
-            transparent
-            opacity={0.28}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
+            map={posterTex}
+            toneMapped={false}
+            fog={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
           />
         </mesh>
-      ))}
+      </group>
       <pointLight
         ref={chamberLightRef}
         position={[0, 0.4, -1.6]}
-        intensity={2.0}
+        intensity={1.5}
         distance={10}
         color="#ffe6a3"
       />
@@ -591,7 +609,7 @@ const MechanicalGate3D: React.FC<{
         position={[0, 1.2, -0.8]}
         angle={0.7}
         penumbra={0.8}
-        intensity={2.0}
+        intensity={1.5}
         distance={12}
         color="#ffdf94"
       />
@@ -607,11 +625,26 @@ function getBranchCode(deptName: string, festivalName: string): string {
   if (n.includes('artificial intelligence')) return 'AI';
   if (n.includes('computer science')) return 'CSE';
   if (n.includes('information technology')) return 'IT';
-  if (n.includes('electronics')) return 'ECE';
   if (n.includes('electrical')) return 'EEE';
+  if (n.includes('electronics')) return 'ECE';
   if (n.includes('civil')) return 'CE';
   if (n.includes('mechanical')) return 'ME';
   return festivalName.slice(0, 3).toUpperCase();
+}
+
+function getShortDeptLabel(deptName: string): string {
+  const n = deptName.toLowerCase();
+  if (n.includes('data science')) return 'CSE — Data Science';
+  if (n.includes('machine learning') || n.includes('ai & ml')) return 'CSE — AI & ML';
+  if (n.includes('cyber')) return 'CSE — Cyber Security';
+  if (n.includes('artificial intelligence')) return 'CSE — AI';
+  if (n.includes('computer science')) return 'Computer Science';
+  if (n.includes('information technology')) return 'Info. Technology';
+  if (n.includes('electrical')) return 'Electrical & EEE';
+  if (n.includes('electronics')) return 'Electronics & ECE';
+  if (n.includes('civil')) return 'Civil Engineering';
+  if (n.includes('mechanical')) return 'Mechanical Engg.';
+  return deptName;
 }
 
 /**
@@ -628,135 +661,220 @@ const DepartmentWallPlaque: React.FC<{
   textureTier: QualityTier;
 }> = ({ department, index, position, rotationY, scale = 1, isMobile = false, textureTier }) => {
   const accent = department.accent_color || '#f2d06b';
-  const { gl } = useThree();
+  const { gl, invalidate } = useThree();
   const maxAniso = useMemo(
-    () => Math.min(textureTier === 'high' ? 8 : textureTier === 'medium' ? 4 : 2, gl.capabilities.getMaxAnisotropy()),
-    [gl, textureTier]
+    () => Math.min(16, gl.capabilities.getMaxAnisotropy()),
+    [gl]
   );
 
   const plaqueTex = useMemo(() => {
-    const texW = textureTier === 'low' ? 768 : isMobile || textureTier === 'medium' ? 1024 : 1280;
+    // Power-of-two high-res canvas + full anisotropic filtering keep wall glyphs crisp at angled mobile views
+    const texW = isMobile
+      ? (textureTier === 'low' ? 1024 : 2048)
+      : (textureTier === 'high' ? 2048 : 1024);
     const texH = texW / 2;
     const scaleFactor = texW / 512;
     const c = document.createElement('canvas');
     c.width = texW;
     c.height = texH;
     const ctx = c.getContext('2d');
-    if (ctx) ctx.scale(scaleFactor, scaleFactor);
+    if (ctx) {
+      ctx.scale(scaleFactor, scaleFactor);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
-    tex.generateMipmaps = false;
-    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
+
+    let loadedLogoImg: HTMLImageElement | undefined;
+    let cancelled = false;
 
     const paintBase = (logoImg?: HTMLImageElement) => {
       if (!ctx) return;
       const bg = ctx.createLinearGradient(0, 0, 512, 256);
-      bg.addColorStop(0, '#10182b');
-      bg.addColorStop(1, '#19243d');
+      bg.addColorStop(0, '#0a101f');
+      bg.addColorStop(1, '#15223b');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, 512, 256);
 
       // Subtle corner accent glow
-      const glow = ctx.createRadialGradient(98, 128, 10, 98, 128, 150);
-      glow.addColorStop(0, `${accent}44`);
+      const glow = ctx.createRadialGradient(88, 128, 10, 88, 128, 145);
+      glow.addColorStop(0, `${accent}40`);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, 512, 256);
 
-      // Hairline border frame
-      ctx.strokeStyle = `${accent}aa`;
-      ctx.lineWidth = 4;
+      // Crisp border frame
+      ctx.strokeStyle = `${accent}cc`;
+      ctx.lineWidth = isMobile ? 5 : 4;
       ctx.strokeRect(10, 10, 492, 236);
 
-      // Left crest medallion box
+      if (isMobile) {
+        // Larger mobile crest box & open-counter Manrope glyphs prevent minification blur on phone screens
+        ctx.fillStyle = '#070b15';
+        ctx.strokeStyle = `${accent}d9`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.roundRect(22, 34, 138, 188, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        if (logoImg) {
+          const pad = 8;
+          const maxW = 138 - pad * 2;
+          const maxH = 188 - pad * 2;
+          const logoScale = Math.min(maxW / logoImg.naturalWidth, maxH / logoImg.naturalHeight);
+          const w = logoImg.naturalWidth * logoScale;
+          const h = logoImg.naturalHeight * logoScale;
+          ctx.drawImage(logoImg, 22 + (138 - w) / 2, 34 + (188 - h) / 2, w, h);
+        } else {
+          const code = getBranchCode(department.department_name, department.festival_name);
+          ctx.fillStyle = accent;
+          ctx.font = '800 32px "Manrope", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(code, 91, 128);
+        }
+
+        // Index pill top-right
+        ctx.fillStyle = `${accent}33`;
+        ctx.beginPath();
+        ctx.roundRect(426, 22, 60, 34, 15);
+        ctx.fill();
+        ctx.fillStyle = accent;
+        ctx.font = '800 20px "Manrope", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(index + 1).padStart(2, '0'), 456, 39);
+
+        // Bold crisp copy with zero shadowBlur smudge
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.lineJoin = 'round';
+
+        ctx.fillStyle = accent;
+        ctx.font = '800 20px "Manrope", system-ui, sans-serif';
+        ctx.fillText('DEPARTMENT FEST', 176, 66, 238);
+
+        ctx.font = '800 52px "Manrope", system-ui, sans-serif';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#060a14';
+        ctx.strokeText(department.festival_name, 176, 134, 314);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(department.festival_name, 176, 134, 314);
+
+        const shortDept = getShortDeptLabel(department.department_name);
+        ctx.font = '700 26px "Manrope", system-ui, sans-serif';
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#060a14';
+        ctx.strokeText(shortDept, 176, 188, 314);
+        ctx.fillStyle = '#edf1fa';
+        ctx.fillText(shortDept, 176, 188, 314);
+        return;
+      }
+
+      // Desktop layout — left crest medallion box (compact so right typography gets 322px width)
       ctx.fillStyle = '#090e1a';
       ctx.strokeStyle = `${accent}cc`;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(28, 42, 136, 172, 16);
+      ctx.roundRect(24, 42, 124, 172, 16);
       ctx.fill();
       ctx.stroke();
 
       if (logoImg) {
-        const pad = 12;
-        const maxW = 136 - pad * 2;
+        const pad = 10;
+        const maxW = 124 - pad * 2;
         const maxH = 172 - pad * 2;
-        const scale = Math.min(maxW / logoImg.naturalWidth, maxH / logoImg.naturalHeight);
-        const w = logoImg.naturalWidth * scale;
-        const h = logoImg.naturalHeight * scale;
-        ctx.drawImage(logoImg, 28 + (136 - w) / 2, 42 + (172 - h) / 2, w, h);
+        const logoScale = Math.min(maxW / logoImg.naturalWidth, maxH / logoImg.naturalHeight);
+        const w = logoImg.naturalWidth * logoScale;
+        const h = logoImg.naturalHeight * logoScale;
+        ctx.drawImage(logoImg, 24 + (124 - w) / 2, 42 + (172 - h) / 2, w, h);
       } else {
         const code = getBranchCode(department.department_name, department.festival_name);
         ctx.strokeStyle = `${accent}55`;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(96, 114, 42, 0, Math.PI * 2);
+        ctx.arc(86, 114, 38, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.fillStyle = accent;
-        ctx.font = '700 28px "Manrope", system-ui, sans-serif';
+        ctx.font = '700 26px "Manrope", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(code, 96, 116);
+        ctx.fillText(code, 86, 116);
 
-        ctx.fillStyle = 'rgba(247, 245, 239, 0.7)';
+        ctx.fillStyle = 'rgba(247, 245, 239, 0.78)';
         ctx.font = '600 13px "Manrope", system-ui, sans-serif';
-        ctx.fillText('STRIDES 2K27', 96, 186);
+        ctx.fillText('STRIDES 2K27', 86, 186);
       }
 
       // Index pill top-right
-      ctx.fillStyle = `${accent}26`;
+      ctx.fillStyle = `${accent}2b`;
       ctx.beginPath();
-      ctx.roundRect(434, 24, 52, 28, 14);
+      ctx.roundRect(432, 22, 54, 30, 15);
       ctx.fill();
       ctx.fillStyle = accent;
-      ctx.font = '700 15px "Manrope", system-ui, sans-serif';
+      ctx.font = '700 16px "Manrope", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(index + 1).padStart(2, '0'), 460, 39);
+      ctx.fillText(String(index + 1).padStart(2, '0'), 459, 38);
 
       // Right copy block
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
+
       ctx.fillStyle = accent;
-      ctx.font = '700 14px "Manrope", system-ui, sans-serif';
-      ctx.fillText('DEPARTMENT FESTIVAL', 184, 72);
+      ctx.font = '700 16px "Manrope", system-ui, sans-serif';
+      ctx.fillText('DEPARTMENT FESTIVAL', 166, 70, 260);
 
-      ctx.fillStyle = '#f7f5ef';
-      ctx.font = '800 34px "Unbounded", "Manrope", system-ui, sans-serif';
-      ctx.fillText(department.festival_name, 184, 122, 296);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 42px "Unbounded", "Manrope", system-ui, sans-serif';
+      ctx.fillText(department.festival_name, 166, 124, 320);
 
-      // Department name (cleanly wrapped up to 2 lines)
-      ctx.fillStyle = '#d0d3da';
-      ctx.font = '500 18px "Manrope", system-ui, sans-serif';
+      // Department name (high-legibility wrapped up to 2 lines)
+      ctx.fillStyle = '#e5e8ef';
+      ctx.font = '600 21px "Manrope", system-ui, sans-serif';
       const words = department.department_name.split(' ');
       let line1 = '';
       let line2 = '';
       for (const word of words) {
-        if ((line1 + ' ' + word).trim().length <= 28 && !line2) {
+        if ((line1 + ' ' + word).trim().length <= 25 && !line2) {
           line1 = (line1 + ' ' + word).trim();
         } else {
           line2 = (line2 + ' ' + word).trim();
         }
       }
-      ctx.fillText(line1, 184, 166, 296);
-      if (line2) ctx.fillText(line2, 184, 192, 296);
+      ctx.fillText(line1, 166, 170, 320);
+      if (line2) ctx.fillText(line2, 166, 200, 320);
     };
 
     paintBase();
 
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (cancelled) return;
+        paintBase(loadedLogoImg);
+        tex.needsUpdate = true;
+        invalidate();
+      });
+    }
+
     const rawLogoSrc = department.logo_url || department.cover_image_url;
-    const logoSrc = rawLogoSrc ? getResponsiveImageUrl(rawLogoSrc, 256) : null;
-    let cancelled = false;
+    const logoSrc = rawLogoSrc ? getResponsiveImageUrl(rawLogoSrc, 512) : null;
     if (logoSrc) {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         if (cancelled) return;
+        loadedLogoImg = img;
         paintBase(img);
         tex.needsUpdate = true;
+        invalidate();
       };
       img.src = logoSrc;
     }
@@ -767,7 +885,7 @@ const DepartmentWallPlaque: React.FC<{
         cancelled = true;
       },
     };
-  }, [department.festival_name, department.department_name, department.logo_url, department.cover_image_url, accent, index, maxAniso, isMobile, textureTier]);
+  }, [department.festival_name, department.department_name, department.logo_url, department.cover_image_url, accent, index, maxAniso, isMobile, textureTier, invalidate]);
 
   useEffect(() => {
     return () => {
@@ -778,13 +896,13 @@ const DepartmentWallPlaque: React.FC<{
 
   return (
     <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      {/* Twin cantilevered rear mounting struts so panel sits cleanly forward of architectural wall */}
-      <mesh position={[-0.42, 0, -0.14]}>
-        <boxGeometry args={[0.07, 0.24, 0.2]} />
+      {/* Twin rear mounting brackets (shorter on mobile so boards hug close to the walls) */}
+      <mesh position={[-0.42, 0, isMobile ? -0.08 : -0.14]}>
+        <boxGeometry args={[0.065, 0.20, isMobile ? 0.10 : 0.20]} />
         <meshStandardMaterial color="#181f30" metalness={0.82} roughness={0.34} />
       </mesh>
-      <mesh position={[0.42, 0, -0.14]}>
-        <boxGeometry args={[0.07, 0.24, 0.2]} />
+      <mesh position={[0.42, 0, isMobile ? -0.08 : -0.14]}>
+        <boxGeometry args={[0.065, 0.20, isMobile ? 0.10 : 0.20]} />
         <meshStandardMaterial color="#181f30" metalness={0.82} roughness={0.34} />
       </mesh>
       {/* Sleek proportioned dark titanium housing frame (back-offset so display plane never z-fights) */}
@@ -803,6 +921,7 @@ const DepartmentWallPlaque: React.FC<{
         <meshBasicMaterial
           map={plaqueTex.tex}
           toneMapped={false}
+          fog={false}
           polygonOffset
           polygonOffsetFactor={-1}
           polygonOffsetUnits={-1}
@@ -821,6 +940,7 @@ const ChoreographedWorld: React.FC<{
   qualityTier: QualityTier;
   precompileTick: number;
   onRunnerReady?: () => void;
+  onGateReady?: () => void;
 }> = ({
   scrollProgressRef,
   isMobile,
@@ -830,6 +950,7 @@ const ChoreographedWorld: React.FC<{
   qualityTier,
   precompileTick,
   onRunnerReady,
+  onGateReady,
 }) => {
   const worldGroupRef = useRef<THREE.Group>(null);
   const fogRef = useRef<THREE.Fog>(null);
@@ -840,15 +961,15 @@ const ChoreographedWorld: React.FC<{
   );
   const desiredPos = useMemo(() => new THREE.Vector3(), []);
   const desiredLook = useMemo(() => new THREE.Vector3(), []);
-  const baseFov = isMobile ? 51 : 38;
-  const wallHalfW = isMobile ? 2.28 : 3.25;
-  const colHalfW = isMobile ? 2.12 : 3.06;
-  const plaqueHalfW = isMobile ? 1.54 : 2.48;
-  const railHalfW = isMobile ? 1.18 : 1.85;
-  const curbHalfW = isMobile ? 1.56 : 2.52;
-  const trackW = isMobile ? 3.12 : 5.0;
-  const archBeamW = isMobile ? 4.65 : 6.5;
-  const archGoldW = isMobile ? 3.2 : 4.2;
+  const baseFov = isMobile ? 54 : 38;
+  const wallHalfW = isMobile ? 1.86 : 3.25;
+  const colHalfW = isMobile ? 1.72 : 3.06;
+  const plaqueHalfW = isMobile ? 1.30 : 2.48;
+  const railHalfW = isMobile ? 0.92 : 1.85;
+  const curbHalfW = isMobile ? 1.24 : 2.52;
+  const trackW = isMobile ? 2.48 : 5.0;
+  const archBeamW = isMobile ? 4.05 : 6.5;
+  const archGoldW = isMobile ? 2.8 : 4.2;
 
   const { trackTexture, plazaTexture, wallTexture } = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -945,9 +1066,9 @@ const ChoreographedWorld: React.FC<{
     wTex.wrapT = THREE.ClampToEdgeWrapping;
     wTex.repeat.set(10, 1);
     wTex.anisotropy = maxAniso;
-    wTex.minFilter = THREE.LinearFilter;
+    wTex.minFilter = THREE.LinearMipmapLinearFilter;
     wTex.magFilter = THREE.LinearFilter;
-    wTex.generateMipmaps = false;
+    wTex.generateMipmaps = true;
 
     return { trackTexture: trackTex, plazaTexture: pTex, wallTexture: wTex };
   }, [maxAniso]);
@@ -972,17 +1093,31 @@ const ChoreographedWorld: React.FC<{
     spatialPoints.setDrawRange(0, activeCount);
   }, [spatialPoints, qualityTier]);
 
-  // Compile shaders & corridor materials during initial loader screen so scrolling never hits a mid-scroll compile stall
+  // Precompile shaders AND warm GPU texture uploads (runner + plaques + gate + poster) behind initial loader
   useEffect(() => {
     if (!mountCorridor || precompileTick === 0) return;
     const wg = worldGroupRef.current;
     const prevVis = wg ? wg.visible : false;
-    if (wg) wg.visible = true;
+    const savedPos = camera.position.clone();
+    const savedQuat = camera.quaternion.clone();
+    const runnerGroup = wg?.children.find((c) => c.type === 'Group' && c.children.some((g) => g.type === 'Group'));
+    const prevRunnerVis = runnerGroup ? runnerGroup.visible : false;
+    if (wg) {
+      wg.visible = true;
+    }
+    if (runnerGroup) runnerGroup.visible = true;
     try {
+      camera.position.set(0, 0.2, -15.5);
+      camera.lookAt(0, 0.1, -24.5);
+      camera.updateMatrixWorld();
       gl.compile(scene, camera);
+      gl.render(scene, camera);
     } catch {
       // Ignore precompile fallback safely
     } finally {
+      camera.position.copy(savedPos);
+      camera.quaternion.copy(savedQuat);
+      if (runnerGroup) runnerGroup.visible = prevRunnerVis;
       if (wg) wg.visible = prevVis;
     }
   }, [mountCorridor, precompileTick, gl, scene, camera]);
@@ -1014,9 +1149,9 @@ const ChoreographedWorld: React.FC<{
     camera.lookAt(desiredLook);
 
     // Subtle corridor FOV adjustment without wide-angle edge distortion
-    const corridorWide = THREE.MathUtils.smoothstep(p, 0.08, 0.18) * (1 - THREE.MathUtils.smoothstep(p, 0.76, 0.92));
+    const corridorWide = THREE.MathUtils.smoothstep(p, 0.08, 0.17) * (1 - THREE.MathUtils.smoothstep(p, 0.68, 0.81));
     const rushEnvelope =
-      THREE.MathUtils.smoothstep(p, 0.14, 0.4) * (1 - THREE.MathUtils.smoothstep(p, 0.74, 0.92));
+      THREE.MathUtils.smoothstep(p, 0.13, 0.36) * (1 - THREE.MathUtils.smoothstep(p, 0.66, 0.80));
     const targetFov = baseFov + (isMobile ? corridorWide * 2.5 : rushEnvelope * 4.0);
     const persp = camera as THREE.PerspectiveCamera;
     if (Math.abs(persp.fov - targetFov) > 0.02) {
@@ -1024,7 +1159,7 @@ const ChoreographedWorld: React.FC<{
       persp.updateProjectionMatrix();
     }
 
-    // Reveal grand stadium corridor & runner together smoothly out of haze as hero dissolves (p >= 0.085)
+    // Reveal grand stadium corridor & runner together cleanly out of haze as hero dissolves (p >= 0.085)
     if (worldGroupRef.current) {
       worldGroupRef.current.visible = p >= 0.085;
     }
@@ -1053,49 +1188,49 @@ const ChoreographedWorld: React.FC<{
             <meshStandardMaterial map={plazaTexture} color="#1b2234" metalness={0.42} roughness={0.5} />
           </mesh>
 
-          {/* Elevated central sprint lane deck */}
-          <mesh position={[0, -1.35, -13.0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[trackW, 29]} />
+          {/* Elevated central sprint lane deck stopping cleanly at gate threshold */}
+          <mesh position={[0, -1.35, -11.45]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[trackW, 25.9]} />
             <meshStandardMaterial map={trackTexture} color="#283148" metalness={0.44} roughness={0.42} />
           </mesh>
 
-          {/* Primary glowing gold sprint rails */}
+          {/* Primary glowing gold sprint rails ending at gate threshold */}
           {[-railHalfW, railHalfW].map((x) => (
-            <mesh key={`rail-${x}`} position={[x, -1.32, -13.0]}>
-              <boxGeometry args={[0.04, 0.04, 27.5]} />
+            <mesh key={`rail-${x}`} position={[x, -1.32, -11.7]}>
+              <boxGeometry args={[0.04, 0.04, 24.9]} />
               <meshStandardMaterial color="#f5cf60" metalness={0.86} roughness={0.22} />
             </mesh>
           ))}
 
-          {/* Outer sapphire track edge strips */}
+          {/* Outer sapphire track edge strips ending at gate threshold */}
           {[-curbHalfW, curbHalfW].map((x) => (
-            <mesh key={`curb-${x}`} position={[x, -1.34, -13.0]}>
-              <boxGeometry args={[0.035, 0.025, 27.5]} />
+            <mesh key={`curb-${x}`} position={[x, -1.34, -11.7]}>
+              <boxGeometry args={[0.035, 0.025, 24.9]} />
               <meshBasicMaterial color="#5898ff" />
             </mesh>
           ))}
 
-          {/* Architectural paneled walls enclosing both left and right sides of the 25m avenue */}
+          {/* Architectural paneled walls stopping flush before MechanicalGate3D front face (z=-23.9) so walls never overlap doors or poster chamber */}
           {[-wallHalfW, wallHalfW].map((x) => (
-            <group key={`sidewall-${x}`} position={[x, -0.25, -12.8]}>
+            <group key={`sidewall-${x}`} position={[x, -0.25, -11.45]}>
               {/* Main paneled architectural titanium wall */}
               <mesh>
-                <boxGeometry args={[0.26, 2.4, 27.6]} />
+                <boxGeometry args={[0.26, 2.4, 24.9]} />
                 <meshStandardMaterial map={wallTexture} color="#2c3754" metalness={0.58} roughness={0.35} />
               </mesh>
               {/* Top beveled cornice ledge */}
               <mesh position={[x > 0 ? -0.06 : 0.06, 1.22, 0]}>
-                <boxGeometry args={[0.38, 0.14, 27.6]} />
+                <boxGeometry args={[0.38, 0.14, 24.9]} />
                 <meshStandardMaterial color="#2a334a" metalness={0.76} roughness={0.3} />
               </mesh>
               {/* Continuous warm gold mid-wall ribbon light */}
               <mesh position={[x > 0 ? -0.14 : 0.14, 0.32, 0]}>
-                <boxGeometry args={[0.025, 0.04, 27.2]} />
+                <boxGeometry args={[0.025, 0.04, 24.7]} />
                 <meshBasicMaterial color="#f5d578" />
               </mesh>
               {/* Lower cool sapphire baseboard glow */}
               <mesh position={[x > 0 ? -0.14 : 0.14, -1.0, 0]}>
-                <boxGeometry args={[0.025, 0.038, 27.2]} />
+                <boxGeometry args={[0.025, 0.038, 24.7]} />
                 <meshBasicMaterial color="#5c9eff" />
               </mesh>
             </group>
@@ -1130,20 +1265,22 @@ const ChoreographedWorld: React.FC<{
             </group>
           ))}
 
-          {/* Unobstructed Branch & Department Festival Logo Plaques cleanly cantilevered forward of walls */}
+          {/* Department Festival Logo & Event Wall Plaques: mobile mounts closer to walls, reduced ~18% (0.46), raised above runner shoulders, and staggered left/right */}
           {departments.slice(0, 10).map((dept, idx) => {
             const isLeft = idx % 2 === 0;
             const bayIndex = Math.floor(idx / 2);
-            const bayZ = -8.2 - bayIndex * 3.1;
-            const yawOffset = isMobile ? 0.72 : 0.44;
+            const bayZ = isMobile
+              ? (isLeft ? -7.6 : -9.15) - bayIndex * 3.1
+              : -8.2 - bayIndex * 3.1;
+            const yawOffset = isMobile ? 0.96 : 0.44;
             return (
               <DepartmentWallPlaque
                 key={dept.id}
                 department={dept}
                 index={idx}
-                position={[isLeft ? -plaqueHalfW : plaqueHalfW, isMobile ? 0.08 : -0.18, bayZ]}
+                position={[isLeft ? -plaqueHalfW : plaqueHalfW, isMobile ? 0.46 : -0.18, bayZ]}
                 rotationY={isLeft ? Math.PI / 2 - yawOffset : -Math.PI / 2 + yawOffset}
-                scale={isMobile ? 0.68 : 1}
+                scale={isMobile ? 0.48 : 1}
                 isMobile={isMobile}
                 textureTier={initialQualityTier}
               />
@@ -1168,8 +1305,11 @@ const ChoreographedWorld: React.FC<{
               isMobile={isMobile}
               onReady={onRunnerReady}
             />
+            <MechanicalGate3D
+              scrollProgressRef={scrollProgressRef}
+              onReady={onGateReady}
+            />
           </Suspense>
-          <MechanicalGate3D scrollProgressRef={scrollProgressRef} />
         </group>
       )}
 
@@ -1243,6 +1383,7 @@ const SceneWakeupAndAdaptiveMonitor: React.FC<{
   isTabHidden: boolean;
   allAssetsMounted: boolean;
   qualityTier: QualityTier;
+  invalidateRef?: React.MutableRefObject<(() => void) | null>;
   onQualityDowngrade: (next: QualityTier) => void;
   onFirstFrameCompiled: () => void;
 }> = ({
@@ -1250,54 +1391,73 @@ const SceneWakeupAndAdaptiveMonitor: React.FC<{
   isTabHidden,
   allAssetsMounted,
   qualityTier,
+  invalidateRef,
   onQualityDowngrade,
   onFirstFrameCompiled,
 }) => {
   const { invalidate, size } = useThree();
-  const readyTicksRef = useRef(0);
   const firedReadyRef = useRef(false);
   const sampleCountRef = useRef(0);
   const sampleTotalMsRef = useRef(0);
   const adaptedRef = useRef(false);
 
   useEffect(() => {
+    if (invalidateRef) {
+      invalidateRef.current = () => {
+        if (isVisible && !isTabHidden) invalidate();
+      };
+      return () => {
+        invalidateRef.current = null;
+      };
+    }
+  }, [invalidateRef, invalidate, isVisible, isTabHidden]);
+
+  useEffect(() => {
     if (isVisible && !isTabHidden) {
       invalidate();
     }
-  }, [isVisible, isTabHidden, size.width, size.height, invalidate]);
+  }, [isVisible, isTabHidden, size.width, size.height, allAssetsMounted, invalidate]);
 
+  // Once Hero, Runner, and Gate Poster are mounted & precompiled, render the initial p=0 frame outside useFrame and release the loader
   useEffect(() => {
-    const onScroll = () => {
-      if (isVisible && !isTabHidden) invalidate();
+    if (!allAssetsMounted || firedReadyRef.current) return;
+    let cancelled = false;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      if (cancelled) return;
+      invalidate();
+      raf2 = requestAnimationFrame(() => {
+        if (cancelled) return;
+        invalidate();
+        if (!firedReadyRef.current) {
+          firedReadyRef.current = true;
+          onFirstFrameCompiled();
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [isVisible, isTabHidden, invalidate]);
+  }, [allAssetsMounted, invalidate, onFirstFrameCompiled]);
 
   useFrame((_state, delta) => {
-    if (allAssetsMounted && !firedReadyRef.current) {
-      readyTicksRef.current += 1;
-      if (readyTicksRef.current >= 2) {
-        firedReadyRef.current = true;
-        onFirstFrameCompiled();
-      }
-      return;
-    }
+    if (!firedReadyRef.current) return;
 
-    // Adapt 3D quality downward only if measured active frames exceed GPU/CPU budget
+    // Adapt 3D quality downward only if consecutive active scroll frames exceed GPU/CPU budget
     if (firedReadyRef.current && !adaptedRef.current && isVisible && !isTabHidden) {
       const ms = delta * 1000;
-      if (ms > 0 && ms < 250) {
+      if (ms > 0 && ms < 110) {
         sampleCountRef.current += 1;
-        // Skip first 6 ticks to allow steady state
-        if (sampleCountRef.current > 6) {
+        if (sampleCountRef.current > 4) {
           sampleTotalMsRef.current += ms;
-          if (sampleCountRef.current >= 36) {
-            const avgMs = sampleTotalMsRef.current / 30;
+          if (sampleCountRef.current >= 24) {
+            const avgMs = sampleTotalMsRef.current / 20;
             adaptedRef.current = true;
-            if (avgMs > 40 && qualityTier !== 'low') {
+            if (avgMs > 36 && qualityTier !== 'low') {
               onQualityDowngrade('low');
-            } else if (avgMs > 28 && qualityTier === 'high') {
+            } else if (avgMs > 25 && qualityTier === 'high') {
               onQualityDowngrade('medium');
             }
           }
@@ -1311,6 +1471,7 @@ const SceneWakeupAndAdaptiveMonitor: React.FC<{
 
 const StridesScene3D: React.FC<StridesScene3DProps> = ({
   scrollProgressRef,
+  invalidateRef,
   isVisible,
   isTabHidden,
   isMobile,
@@ -1320,16 +1481,18 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   onModelReady,
   onModelError,
 }) => {
-  const frameloop = isVisible && !isTabHidden ? 'always' : 'never';
+  // On-demand frameloop prevents 60 FPS GPU starvation when stationary while staying 1:1 synchronized on scroll
+  const frameloop = isVisible && !isTabHidden ? 'demand' : 'never';
   const cleanupContextRef = useRef<(() => void) | null>(null);
   const [initialQualityTier] = useState<QualityTier>(() => measureInitialQualityTier());
   const [qualityTier, setQualityTier] = useState<QualityTier>(initialQualityTier);
   const [heroReady, setHeroReady] = useState(false);
   const [runnerReady, setRunnerReady] = useState(!mountCorridor);
+  const [gateReady, setGateReady] = useState(!mountCorridor);
   const [precompileTick, setPrecompileTick] = useState(0);
   const signaledReadyRef = useRef(false);
 
-  const allAssetsMounted = heroReady && (!mountCorridor || runnerReady);
+  const allAssetsMounted = heroReady && (!mountCorridor || (runnerReady && gateReady));
 
   useEffect(() => {
     const prevOnProgress = THREE.DefaultLoadingManager.onProgress;
@@ -1371,6 +1534,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
 
   const handleHeroReady = useCallback(() => setHeroReady(true), []);
   const handleRunnerReady = useCallback(() => setRunnerReady(true), []);
+  const handleGateReady = useCallback(() => setGateReady(true), []);
   const handleFirstFrameCompiled = useCallback(() => {
     if (signaledReadyRef.current) return;
     signaledReadyRef.current = true;
@@ -1379,7 +1543,11 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
   }, [onLoadProgress, onModelReady]);
 
   const dprSetting: number | [number, number] =
-    qualityTier === 'high' ? [1, 1.5] : qualityTier === 'medium' ? [1, 1.25] : 1;
+    qualityTier === 'high'
+      ? [1, isMobile ? 2 : 1.6]
+      : qualityTier === 'medium'
+      ? [1, isMobile ? 1.6 : 1.25]
+      : [1, isMobile ? 1.25 : 1];
 
   return (
     <CanvasErrorBoundary onError={onModelError}>
@@ -1411,6 +1579,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
           isTabHidden={isTabHidden}
           allAssetsMounted={allAssetsMounted}
           qualityTier={qualityTier}
+          invalidateRef={invalidateRef}
           onQualityDowngrade={setQualityTier}
           onFirstFrameCompiled={handleFirstFrameCompiled}
         />
@@ -1423,6 +1592,7 @@ const StridesScene3D: React.FC<StridesScene3DProps> = ({
           qualityTier={qualityTier}
           precompileTick={precompileTick}
           onRunnerReady={handleRunnerReady}
+          onGateReady={handleGateReady}
         />
         <Suspense fallback={null}>
           <StridesLogoModel

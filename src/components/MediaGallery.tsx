@@ -40,11 +40,17 @@ const GeneralVideoCard: React.FC<GeneralVideoCardProps> = ({ item, meta, onExpan
   const [isActivated, setIsActivated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [posterFailed, setPosterFailed] = useState(false);
   const parsed = useMemo(() => parseVideoUrl(item.url), [item.url]);
-  const posterUrl = useMemo(
+  const cloudinaryPosterUrl = useMemo(
     () => (parsed?.kind === 'direct' ? getVideoPosterUrl(parsed.embedUrl, 720) : undefined),
     [parsed]
   );
+  const previewSrc =
+    (!posterFailed && cloudinaryPosterUrl) ||
+    meta.department?.cover_image_url ||
+    meta.department?.logo_url ||
+    '/assets/strides-official-poster.webp';
   const optimizedVideoUrl = useMemo(
     () => (parsed?.kind === 'direct' ? getOptimizedVideoUrl(parsed.embedUrl, 720) : undefined),
     [parsed]
@@ -134,7 +140,7 @@ const GeneralVideoCard: React.FC<GeneralVideoCardProps> = ({ item, meta, onExpan
               <video
                 ref={videoRef}
                 src={optimizedVideoUrl}
-                poster={posterUrl}
+                poster={previewSrc}
                 muted={muted}
                 playsInline
                 autoPlay
@@ -163,26 +169,18 @@ const GeneralVideoCard: React.FC<GeneralVideoCardProps> = ({ item, meta, onExpan
                 }}
                 aria-label={`Play ${meta.title}`}
               >
-                {posterUrl ? (
-                  <img
-                    src={posterUrl}
-                    alt={`${meta.title} preview`}
-                    loading="lazy"
-                    decoding="async"
-                    width={405}
-                    height={720}
-                    className="gallery-card__poster-img"
-                  />
-                ) : (
-                  <video
-                    src={optimizedVideoUrl}
-                    muted
-                    playsInline
-                    preload="none"
-                    aria-hidden="true"
-                    className="gallery-card__video-el"
-                  />
-                )}
+                <img
+                  src={previewSrc}
+                  alt={`${meta.title} preview`}
+                  loading="eager"
+                  decoding="async"
+                  width={405}
+                  height={720}
+                  className="gallery-card__poster-img"
+                  onError={() => {
+                    if (!posterFailed) setPosterFailed(true);
+                  }}
+                />
               </div>
             )}
 

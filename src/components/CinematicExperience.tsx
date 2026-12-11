@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronsDown, Compass, RotateCcw } from 'lucide-react';
+import { ArrowRight, ChevronsDown, Compass, Expand, RotateCcw, X } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
+import { getResponsiveImageUrl } from '../lib/cloudinary';
 import { useCountdown, pad2 } from '../hooks/useCountdown';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import './CinematicExperience.css';
@@ -113,6 +114,7 @@ export const CinematicExperience: React.FC = () => {
   );
   const [modelReady, setModelReady] = useState(false);
   const [loadPct, setLoadPct] = useState(8);
+  const [posterZoomOpen, setPosterZoomOpen] = useState(false);
   const [loaderStatus, setLoaderStatus] = useState<'loading' | 'fading' | 'ready' | 'error'>(() => {
     if (reducedMotion) return 'ready';
     if (!checkWebGLAndDevice()) return 'error';
@@ -128,8 +130,12 @@ export const CinematicExperience: React.FC = () => {
   );
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const sceneInvalidateRef = useRef<(() => void) | null>(null);
   const lastWidthRef = useRef<number>(typeof window !== 'undefined' ? window.innerWidth : 1280);
   const scrollProgressRef = useRef<number>(0);
+  const cachedMaxScrollRef = useRef<number>(1);
+  const cachedStartTopRef = useRef<number>(0);
+  const isNearViewportRef = useRef<boolean>(true);
   const departmentsRef = useRef(publishedDepartments);
   departmentsRef.current = publishedDepartments;
 
@@ -146,6 +152,7 @@ export const CinematicExperience: React.FC = () => {
   const capFindYoursRef = useRef<HTMLDivElement | null>(null);
   const portalBloomRef = useRef<HTMLDivElement | null>(null);
   const portalFadeOutRef = useRef<HTMLDivElement | null>(null);
+  const posterStageRef = useRef<HTMLDivElement | null>(null);
   const deptPreviewRef = useRef<HTMLDivElement | null>(null);
   const livingBgRef = useRef<HTMLDivElement | null>(null);
   const corridorBgRef = useRef<HTMLDivElement | null>(null);
@@ -153,13 +160,18 @@ export const CinematicExperience: React.FC = () => {
   const emberWakeRef = useRef<(() => void) | null>(null);
 
   const mobileDeptHudRef = useRef<HTMLDivElement | null>(null);
+  const mobileDeptLogoRef = useRef<HTMLImageElement | null>(null);
+  const mobileDeptCodeRef = useRef<HTMLSpanElement | null>(null);
   const mobileDeptBadgeRef = useRef<HTMLSpanElement | null>(null);
   const mobileDeptFestRef = useRef<HTMLParagraphElement | null>(null);
   const mobileDeptNameRef = useRef<HTMLParagraphElement | null>(null);
   const lastMobileHudIdxRef = useRef<number>(-1);
+  const lastSyncedPRef = useRef<number>(0);
 
   const applyScrollVisuals = useCallback((p: number) => {
+    lastSyncedPRef.current = p;
     scrollProgressRef.current = p;
+    sceneInvalidateRef.current?.();
     if (p < 0.22) {
       emberWakeRef.current?.();
     }
@@ -168,8 +180,8 @@ export const CinematicExperience: React.FC = () => {
       livingBgRef.current.style.opacity = String(1 - smoothstep(0.04, 0.14, p));
     }
     if (corridorBgRef.current) {
-      const corridorIn = smoothstep(0.08, 0.17, p);
-      const corridorOut = 1 - smoothstep(0.92, 0.995, p);
+      const corridorIn = smoothstep(0.075, 0.15, p);
+      const corridorOut = 1 - smoothstep(0.73, 0.81, p);
       corridorBgRef.current.style.opacity = String(corridorIn * corridorOut);
     }
 
@@ -202,11 +214,11 @@ export const CinematicExperience: React.FC = () => {
       scrollDownRef.current.style.pointerEvents = sExit > 0.4 ? 'none' : 'auto';
     }
 
-    const c1 = computeSideCaption(p, 0.16, 0.19, 0.27, 0.3, 'left');
-    const c2 = computeSideCaption(p, 0.31, 0.34, 0.42, 0.45, 'right');
-    const c3 = computeSideCaption(p, 0.46, 0.49, 0.57, 0.6, 'left');
-    const c4 = computeSideCaption(p, 0.61, 0.64, 0.71, 0.74, 'right');
-    const c5 = computeSideCaption(p, 0.75, 0.78, 0.85, 0.89, 'left');
+    const c1 = computeSideCaption(p, 0.13, 0.16, 0.22, 0.25, 'left');
+    const c2 = computeSideCaption(p, 0.26, 0.29, 0.35, 0.38, 'right');
+    const c3 = computeSideCaption(p, 0.39, 0.42, 0.48, 0.51, 'left');
+    const c4 = computeSideCaption(p, 0.52, 0.55, 0.60, 0.63, 'right');
+    const c5 = computeSideCaption(p, 0.63, 0.655, 0.695, 0.725, 'left');
 
     const applyCap = (el: HTMLDivElement | null, s: { opacity: number; tx: number }) => {
       if (!el) return;
@@ -219,45 +231,72 @@ export const CinematicExperience: React.FC = () => {
     applyCap(capDeptsRef.current, c4);
     applyCap(capFindYoursRef.current, c5);
 
+    // Subtle transition bloom ONLY right after full poster stage (so glare never washes over the wall-mounted poster)
     const bloomGrow =
-      smoothstep(0.83, 0.92, p) * (1 - smoothstep(0.93, 0.99, p));
-    const darkFade = smoothstep(0.89, 0.96, p);
+      smoothstep(0.84, 0.90, p) * (1 - smoothstep(0.92, 0.985, p));
+    const darkFade = smoothstep(0.855, 0.915, p);
+
+    const viewPosterIn = smoothstep(0.73, 0.77, p);
+    const viewPosterOut = 1 - smoothstep(0.845, 0.88, p);
+    const viewPosterVis = viewPosterIn * viewPosterOut;
 
     if (portalBloomRef.current) {
-      portalBloomRef.current.style.opacity = String(bloomGrow * 0.72);
-      portalBloomRef.current.style.transform = `scale(${(0.7 + bloomGrow * 0.9).toFixed(3)})`;
+      portalBloomRef.current.style.opacity = String(bloomGrow * 0.46);
+      portalBloomRef.current.style.transform = `scale(${(0.75 + bloomGrow * 0.65).toFixed(3)})`;
     }
     if (portalFadeOutRef.current) {
       portalFadeOutRef.current.style.opacity = String(darkFade);
     }
+    if (posterStageRef.current) {
+      posterStageRef.current.style.opacity = String(viewPosterVis);
+      posterStageRef.current.style.transform = `translate3d(-50%, ${((1 - viewPosterVis) * 14).toFixed(1)}px, 0)`;
+      posterStageRef.current.style.pointerEvents = viewPosterVis > 0.35 ? 'auto' : 'none';
+      posterStageRef.current.style.visibility = viewPosterVis > 0.005 ? 'visible' : 'hidden';
+    }
     if (deptPreviewRef.current) {
-      const previewReveal = smoothstep(0.87, 0.94, p);
+      const previewReveal = smoothstep(0.885, 0.945, p);
       deptPreviewRef.current.style.opacity = String(previewReveal);
       deptPreviewRef.current.style.transform = `scale(${(0.95 + previewReveal * 0.05).toFixed(3)})`;
     }
 
     if (mobileDeptHudRef.current) {
       const hudDepts = departmentsRef.current;
-      if (hudDepts.length > 0 && p >= 0.12 && p <= 0.86) {
-        const hudFade = smoothstep(0.125, 0.165, p) * (1 - smoothstep(0.80, 0.85, p));
+      if (hudDepts.length > 0 && p >= 0.11 && p <= 0.71) {
+        const hudFade = smoothstep(0.115, 0.15, p) * (1 - smoothstep(0.665, 0.71, p));
         mobileDeptHudRef.current.style.opacity = String(hudFade);
         mobileDeptHudRef.current.style.transform = `translate3d(0, ${((1 - hudFade) * 14).toFixed(1)}px, 0)`;
 
         const idx = Math.min(
           hudDepts.length - 1,
-          Math.max(0, Math.floor(((p - 0.13) / 0.70) * hudDepts.length))
+          Math.max(0, Math.floor(((p - 0.115) / 0.57) * hudDepts.length))
         );
         if (lastMobileHudIdxRef.current !== idx) {
           lastMobileHudIdxRef.current = idx;
           const activeDept = hudDepts[idx];
           if (mobileDeptBadgeRef.current) {
-            mobileDeptBadgeRef.current.textContent = `Featured · ${String(idx + 1).padStart(2, '0')}/${String(hudDepts.length).padStart(2, '0')}`;
+            mobileDeptBadgeRef.current.textContent = `Featured Department · ${String(idx + 1).padStart(2, '0')}/${String(hudDepts.length).padStart(2, '0')}`;
           }
           if (mobileDeptFestRef.current) {
             mobileDeptFestRef.current.textContent = activeDept.festival_name;
           }
           if (mobileDeptNameRef.current) {
             mobileDeptNameRef.current.textContent = activeDept.department_name;
+          }
+          const rawThumb = activeDept.logo_url || activeDept.cover_image_url;
+          if (mobileDeptLogoRef.current && mobileDeptCodeRef.current) {
+            mobileDeptCodeRef.current.textContent = activeDept.festival_name.slice(0, 2).toUpperCase();
+            if (rawThumb) {
+              const targetSrc = getResponsiveImageUrl(rawThumb, 128);
+              if (mobileDeptLogoRef.current.src !== targetSrc) {
+                mobileDeptLogoRef.current.style.display = 'none';
+                mobileDeptCodeRef.current.style.display = 'inline-flex';
+                mobileDeptLogoRef.current.src = targetSrc;
+                mobileDeptLogoRef.current.alt = `${activeDept.festival_name} logo`;
+              }
+            } else {
+              mobileDeptLogoRef.current.style.display = 'none';
+              mobileDeptCodeRef.current.style.display = 'inline-flex';
+            }
           }
           mobileDeptHudRef.current.style.setProperty(
             '--hud-accent',
@@ -471,18 +510,56 @@ export const CinematicExperience: React.FC = () => {
     }
 
     const wrapper = wrapperRef.current;
+    if (!wrapper) return;
 
-    const syncFromScrollY = () => {
-      if (!wrapper) return;
+    const recalcBounds = () => {
       const stickyEl = wrapper.querySelector<HTMLElement>('.exp-sticky');
       const viewH = stickyEl?.offsetHeight || window.innerHeight;
-      const rect = wrapper.getBoundingClientRect();
-      const maxScroll = Math.max(1, wrapper.offsetHeight - viewH);
-      applyScrollVisuals(clamp01(-rect.top / maxScroll));
+      cachedMaxScrollRef.current = Math.max(1, wrapper.offsetHeight - viewH);
+      cachedStartTopRef.current = Math.max(
+        0,
+        Math.round(wrapper.getBoundingClientRect().top + (window.scrollY || window.pageYOffset))
+      );
     };
+
+    const syncFromScrollY = () => {
+      const y = window.scrollY || window.pageYOffset;
+      const maxScroll = cachedMaxScrollRef.current;
+      applyScrollVisuals(clamp01((y - cachedStartTopRef.current) / maxScroll));
+    };
+
+    const obs =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+          (entries) => {
+            const near = entries[0]?.isIntersecting ?? true;
+            isNearViewportRef.current = near;
+            if (near) syncFromScrollY();
+          },
+          { threshold: 0, rootMargin: '250px 0px' }
+        )
+        : null;
+    obs?.observe(wrapper);
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+          recalcBounds();
+          syncFromScrollY();
+        })
+        : null;
+    ro?.observe(wrapper);
+    const stickyNode = wrapper.querySelector('.exp-sticky');
+    if (stickyNode) ro?.observe(stickyNode);
 
     let rafPending = false;
     const onNativeScroll = () => {
+      const y = window.scrollY || window.pageYOffset;
+      const pastEnd = y > cachedStartTopRef.current + cachedMaxScrollRef.current + 300;
+      // Ensure boundary clamp to p=1 or p=0 completes even on fast swipes past IntersectionObserver
+      if (!isNearViewportRef.current && pastEnd && lastSyncedPRef.current >= 0.999) {
+        return;
+      }
       if (rafPending) return;
       rafPending = true;
       requestAnimationFrame(() => {
@@ -491,12 +568,15 @@ export const CinematicExperience: React.FC = () => {
       });
     };
 
+    recalcBounds();
     syncFromScrollY();
     window.addEventListener('scroll', onNativeScroll, { passive: true });
-    window.addEventListener('resize', onNativeScroll, { passive: true });
+    window.addEventListener('resize', recalcBounds, { passive: true });
     return () => {
+      obs?.disconnect();
+      ro?.disconnect();
       window.removeEventListener('scroll', onNativeScroll);
-      window.removeEventListener('resize', onNativeScroll);
+      window.removeEventListener('resize', recalcBounds);
     };
   }, [isMobile, reducedMotion, applyScrollVisuals]);
 
@@ -556,6 +636,29 @@ export const CinematicExperience: React.FC = () => {
         ? 'Loading STRIDES emblem & runner...'
         : 'Preparing corridor & initial frame...';
 
+  // Pre-decode official poster bitmap once initial hero scene is ready so zero blank frame occurs when doors open
+  useEffect(() => {
+    if (reducedMotion || loaderStatus !== 'ready') return;
+    const img = new Image();
+    img.src = '/assets/strides-official-poster.webp';
+    img.decode?.().catch(() => { });
+  }, [loaderStatus, reducedMotion]);
+
+  // Preserve scroll position while viewing enlarged poster modal and close cleanly on Escape
+  useEffect(() => {
+    if (!posterZoomOpen) return;
+    const prevOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPosterZoomOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.documentElement.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [posterZoomOpen]);
+
   return (
     <section
       id="experience"
@@ -563,7 +666,7 @@ export const CinematicExperience: React.FC = () => {
       className={`exp-section ${reducedMotion ? 'is-reduced' : ''}`}
       style={
         isMobile && !reducedMotion
-          ? { height: `${Math.round(mobileLockedVh * 3.1)}px` }
+          ? { height: `${Math.round(mobileLockedVh * 5.6)}px` }
           : undefined
       }
       aria-label="STRIDES 2K27 Interactive Experience"
@@ -599,6 +702,7 @@ export const CinematicExperience: React.FC = () => {
                 <StridesScene3D
                   key={sceneAttemptKey}
                   scrollProgressRef={scrollProgressRef}
+                  invalidateRef={sceneInvalidateRef}
                   isVisible={isVisible}
                   isTabHidden={isTabHidden}
                   isMobile={isMobile}
@@ -699,19 +803,57 @@ export const CinematicExperience: React.FC = () => {
         {/* Mobile Stable Bottom Featured Department Overlay during Corridor Scroll */}
         {!reducedMotion && (
           <div ref={mobileDeptHudRef} className="exp-mobile-dept-hud" aria-hidden="true">
-            <span ref={mobileDeptBadgeRef} className="exp-mobile-dept-hud__badge">
-              Featured
-            </span>
-            <p ref={mobileDeptFestRef} className="exp-mobile-dept-hud__fest" />
-            <p ref={mobileDeptNameRef} className="exp-mobile-dept-hud__name" />
+            <div className="exp-mobile-dept-hud__thumb">
+              <img
+                ref={mobileDeptLogoRef}
+                alt=""
+                width={42}
+                height={42}
+                className="exp-mobile-dept-hud__logo"
+                onLoad={(e) => {
+                  e.currentTarget.style.display = 'block';
+                  if (mobileDeptCodeRef.current) {
+                    mobileDeptCodeRef.current.style.display = 'none';
+                  }
+                }}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  if (mobileDeptCodeRef.current) {
+                    mobileDeptCodeRef.current.style.display = 'inline-flex';
+                  }
+                }}
+              />
+              <span ref={mobileDeptCodeRef} className="exp-mobile-dept-hud__fallback" />
+            </div>
+            <div className="exp-mobile-dept-hud__copy">
+              <span ref={mobileDeptBadgeRef} className="exp-mobile-dept-hud__badge">
+                Featured Department
+              </span>
+              <p ref={mobileDeptFestRef} className="exp-mobile-dept-hud__fest" />
+              <p ref={mobileDeptNameRef} className="exp-mobile-dept-hud__name" />
+            </div>
           </div>
         )}
 
-        {/* Soft White-Gold Portal Bloom + Last-10% Dark Graphite Fade */}
+        {/* Soft White-Gold Portal Bloom + Dark Fade into Explore Department Festivals */}
         {!reducedMotion && (
           <>
             <div ref={portalBloomRef} className="exp-portal-bloom" aria-hidden="true" />
             <div ref={portalFadeOutRef} className="exp-portal-fadeout" aria-hidden="true" />
+
+            {/* Accessible control to open full-screen Official Poster while revealed inside doorway */}
+            <div ref={posterStageRef} className="exp-view-poster-dock">
+              <button
+                type="button"
+                className="exp-poster-zoom-btn"
+                onClick={() => setPosterZoomOpen(true)}
+                aria-label="View Official STRIDES 2K27 Poster full screen"
+              >
+                <Expand size={16} aria-hidden="true" />
+                <span>View Official Poster</span>
+              </button>
+            </div>
+
             <div
               ref={deptPreviewRef}
               className="exp-dept-preview"
@@ -726,6 +868,39 @@ export const CinematicExperience: React.FC = () => {
           </>
         )}
       </div>
+
+      {/* Fullscreen Tap-to-Enlarge Poster Viewer (preserves exact scroll position) */}
+      {posterZoomOpen && (
+        <div
+          className="exp-poster-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Official STRIDES 2K27 Poster Full View"
+          onClick={() => setPosterZoomOpen(false)}
+        >
+          <button
+            type="button"
+            className="exp-poster-lightbox__close"
+            onClick={() => setPosterZoomOpen(false)}
+            aria-label="Close enlarged poster"
+          >
+            <X size={20} aria-hidden="true" />
+            <span>Close</span>
+          </button>
+          <div
+            className="exp-poster-lightbox__content"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src="/assets/strides-official-poster.webp"
+              alt="Official STRIDES 2K27 Poster full resolution"
+              width={1024}
+              height={580}
+              className="exp-poster-lightbox__img"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Lightweight Initial 3D Loading Overlay (does not auto-scroll or wait for gallery media) */}
       {loaderStatus !== 'ready' && (
