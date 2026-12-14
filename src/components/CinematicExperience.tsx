@@ -1,3 +1,4 @@
+
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronsDown, Compass, Expand, RotateCcw, X } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
@@ -234,7 +235,7 @@ export const CinematicExperience: React.FC = () => {
     // Subtle transition bloom ONLY right after full poster stage (so glare never washes over the wall-mounted poster)
     const bloomGrow =
       smoothstep(0.84, 0.90, p) * (1 - smoothstep(0.92, 0.985, p));
-    const darkFade = smoothstep(0.855, 0.915, p);
+    const darkFade = isMobile ? smoothstep(0.85, 0.905, p) : smoothstep(0.855, 0.915, p);
 
     const viewPosterIn = smoothstep(0.73, 0.77, p);
     const viewPosterOut = 1 - smoothstep(0.845, 0.88, p);
@@ -254,7 +255,7 @@ export const CinematicExperience: React.FC = () => {
       posterStageRef.current.style.visibility = viewPosterVis > 0.005 ? 'visible' : 'hidden';
     }
     if (deptPreviewRef.current) {
-      const previewReveal = smoothstep(0.885, 0.945, p);
+      const previewReveal = isMobile ? smoothstep(0.865, 0.925, p) : smoothstep(0.885, 0.945, p);
       deptPreviewRef.current.style.opacity = String(previewReveal);
       deptPreviewRef.current.style.transform = `scale(${(0.95 + previewReveal * 0.05).toFixed(3)})`;
     }
@@ -307,7 +308,7 @@ export const CinematicExperience: React.FC = () => {
         mobileDeptHudRef.current.style.opacity = '0';
       }
     }
-  }, []);
+  }, [isMobile]);
 
   // Lock initial mobile viewport height in px so mobile URL-bar collapse/expand never shifts sticky container height mid-scroll
   const [mobileLockedVh, setMobileLockedVh] = useState<number>(() =>
@@ -553,7 +554,73 @@ export const CinematicExperience: React.FC = () => {
     if (stickyNode) ro?.observe(stickyNode);
 
     let rafPending = false;
+    let settleTimeout: ReturnType<typeof setTimeout> | null = null;
+    let settleDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let isTouchHeld = false;
+    let pendingGestureSettle = false;
+    let isSettlingNow = false;
+
+    const MOBILE_STAGES = [0.0, 0.20, 0.43, 0.60, 0.81, 0.96];
+
+    const cancelMobileSettle = () => {
+      if (settleDebounceTimer) {
+        clearTimeout(settleDebounceTimer);
+        settleDebounceTimer = null;
+      }
+      if (settleTimeout) {
+        clearTimeout(settleTimeout);
+        settleTimeout = null;
+      }
+      isSettlingNow = false;
+    };
+
+    const runMobileStageSettle = () => {
+      if (!isMobile || isTouchHeld || !pendingGestureSettle || isSettlingNow) return;
+      pendingGestureSettle = false;
+      if (document.documentElement.style.overflow === 'hidden') return;
+
+      const maxScroll = cachedMaxScrollRef.current;
+      const startTop = cachedStartTopRef.current;
+      const startY = window.scrollY || window.pageYOffset;
+      const p = clamp01((startY - startTop) / maxScroll);
+
+      // Never pull back from top resting state or once past #experience into Dates/Departments
+      if (p <= 0.015 || p >= 0.985) return;
+
+      let nearestP = MOBILE_STAGES[0];
+      let minDist = Math.abs(p - nearestP);
+      for (let i = 1; i < MOBILE_STAGES.length; i++) {
+        const d = Math.abs(p - MOBILE_STAGES[i]);
+        if (d < minDist) {
+          minDist = d;
+          nearestP = MOBILE_STAGES[i];
+        }
+      }
+
+      const targetY = Math.round(startTop + nearestP * maxScroll);
+      if (Math.abs(targetY - startY) < 14) return;
+
+      isSettlingNow = true;
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+      settleTimeout = setTimeout(() => {
+        settleTimeout = null;
+        isSettlingNow = false;
+      }, 450);
+    };
+
+    const scheduleSettleFallback = () => {
+      if (!isMobile || !pendingGestureSettle || isTouchHeld || isSettlingNow) return;
+      if (settleDebounceTimer) clearTimeout(settleDebounceTimer);
+      settleDebounceTimer = setTimeout(() => {
+        settleDebounceTimer = null;
+        runMobileStageSettle();
+      }, 150);
+    };
+
     const onNativeScroll = () => {
+      if (isMobile && pendingGestureSettle && !isTouchHeld && !isSettlingNow) {
+        scheduleSettleFallback();
+      }
       const y = window.scrollY || window.pageYOffset;
       const pastEnd = y > cachedStartTopRef.current + cachedMaxScrollRef.current + 300;
       // Ensure boundary clamp to p=1 or p=0 completes even on fast swipes past IntersectionObserver
@@ -568,15 +635,52 @@ export const CinematicExperience: React.FC = () => {
       });
     };
 
+    const onTouchStart = () => {
+      if (!isMobile) return;
+      isTouchHeld = true;
+      pendingGestureSettle = true;
+      cancelMobileSettle();
+    };
+
+    const onTouchEnd = () => {
+      if (!isMobile) return;
+      isTouchHeld = false;
+      scheduleSettleFallback();
+    };
+
+    const onScrollEnd = () => {
+      if (!isMobile || isTouchHeld) return;
+      if (isSettlingNow) {
+        cancelMobileSettle();
+        return;
+      }
+      if (settleDebounceTimer) {
+        clearTimeout(settleDebounceTimer);
+        settleDebounceTimer = null;
+      }
+      runMobileStageSettle();
+    };
+
     recalcBounds();
     syncFromScrollY();
     window.addEventListener('scroll', onNativeScroll, { passive: true });
     window.addEventListener('resize', recalcBounds, { passive: true });
+    if (isMobile) {
+      window.addEventListener('touchstart', onTouchStart, { passive: true });
+      window.addEventListener('touchend', onTouchEnd, { passive: true });
+      window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+      window.addEventListener('scrollend', onScrollEnd, { passive: true });
+    }
     return () => {
+      cancelMobileSettle();
       obs?.disconnect();
       ro?.disconnect();
       window.removeEventListener('scroll', onNativeScroll);
       window.removeEventListener('resize', recalcBounds);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
+      window.removeEventListener('scrollend', onScrollEnd);
     };
   }, [isMobile, reducedMotion, applyScrollVisuals]);
 

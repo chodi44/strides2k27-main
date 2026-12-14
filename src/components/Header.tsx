@@ -138,6 +138,9 @@ export const Header: React.FC = () => {
           <Link to="/leadership" onClick={() => setMenuOpen(false)}>
             Institutional Leadership
           </Link>
+          <Link to="/designer" onClick={() => setMenuOpen(false)}>
+            Website Designer
+          </Link>
           <a href="/#contact" onClick={(e) => handleNavClick(e, '#contact')}>
             Help &amp; Contact
           </a>

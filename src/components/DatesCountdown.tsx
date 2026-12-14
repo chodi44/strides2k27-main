@@ -1,5 +1,5 @@
-import React from 'react';
-import { Calendar, CalendarPlus, Clock, ExternalLink, MapPin, Navigation } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Calendar, CalendarPlus, Check, Clock, Download, ExternalLink, MapPin, Navigation, X } from 'lucide-react';
 import { useFestival } from '../context/FestivalContext';
 import { useCountdown, pad2 } from '../hooks/useCountdown';
 import { isValidHttpUrl } from '../lib/validators';
@@ -8,12 +8,30 @@ import './DatesCountdown.css';
 export const DatesCountdown: React.FC = () => {
   const { festivalInfo } = useFestival();
   const countdown = useCountdown(festivalInfo.inauguration_at);
+  const [calendarMenuOpen, setCalendarMenuOpen] = useState(false);
+  const [icsDownloaded, setIcsDownloaded] = useState(false);
+
+  const googleCalendarUrl = useMemo(() => {
+    const title = `${festivalInfo.festival_name} — ${festivalInfo.university_name}`;
+    const details = `${festivalInfo.tagline}. Planned inauguration on 8 January 2027, 9:00 AM IST.`;
+    const location = `${festivalInfo.university_name}, ${festivalInfo.location}`;
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: title,
+      dates: '20270108T033000Z/20270109T123000Z',
+      details,
+      location,
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  }, [festivalInfo.festival_name, festivalInfo.university_name, festivalInfo.tagline, festivalInfo.location]);
 
   const handleDownloadIcs = () => {
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//Pragati University//STRIDES 2K27//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
       'BEGIN:VEVENT',
       'UID:strides-2k27-inauguration@pragati.edu',
       'DTSTAMP:20261130T000000Z',
@@ -31,8 +49,16 @@ export const DatesCountdown: React.FC = () => {
     const a = document.createElement('a');
     a.href = url;
     a.download = 'strides-2k27.ics';
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    // Delay revocation so mobile browsers & WebViews finish reading the blob before cleanup
+    globalThis.setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 1500);
+    setIcsDownloaded(true);
+    globalThis.setTimeout(() => setIcsDownloaded(false), 3000);
   };
 
   return (
@@ -89,14 +115,61 @@ export const DatesCountdown: React.FC = () => {
               <p className="dossier-card__sub">Commences 9:00 AM IST · Main Auditorium</p>
             </div>
             <div className="dossier-card__footer">
-              <button
-                type="button"
-                className="btn-ghost dossier-action-btn"
-                onClick={handleDownloadIcs}
-              >
-                <CalendarPlus size={15} aria-hidden="true" />
-                <span>Add to Calendar</span>
-              </button>
+              {!calendarMenuOpen ? (
+                <button
+                  type="button"
+                  className="btn-ghost dossier-action-btn"
+                  onClick={() => setCalendarMenuOpen(true)}
+                  aria-expanded={false}
+                >
+                  <CalendarPlus size={15} aria-hidden="true" />
+                  <span>Add to Calendar</span>
+                </button>
+              ) : (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    width: '100%',
+                  }}
+                >
+                  <a
+                    href={googleCalendarUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-ghost dossier-action-btn"
+                    style={{ padding: '0.5rem 0.85rem', fontSize: '0.8rem' }}
+                  >
+                    <CalendarPlus size={14} aria-hidden="true" />
+                    <span>Google Calendar</span>
+                    <ExternalLink size={12} aria-hidden="true" />
+                  </a>
+                  <button
+                    type="button"
+                    className="btn-ghost dossier-action-btn"
+                    onClick={handleDownloadIcs}
+                    style={{ padding: '0.5rem 0.85rem', fontSize: '0.8rem' }}
+                  >
+                    {icsDownloaded ? (
+                      <Check size={14} aria-hidden="true" />
+                    ) : (
+                      <Download size={14} aria-hidden="true" />
+                    )}
+                    <span>{icsDownloaded ? 'Saved .ics' : 'Apple / Outlook (.ics)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost dossier-action-btn"
+                    onClick={() => setCalendarMenuOpen(false)}
+                    aria-label="Close calendar options"
+                    style={{ padding: '0.5rem 0.65rem', minWidth: '40px' }}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
           </article>
 

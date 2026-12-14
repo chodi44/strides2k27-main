@@ -1,9 +1,33 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useFestival } from '../context/FestivalContext';
 
 export const Footer: React.FC = () => {
   const { festivalInfo } = useFestival();
+  const navigate = useNavigate();
+  const tapCountRef = useRef(0);
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
+    };
+  }, []);
+
+  const handleLogoSecretTap = () => {
+    tapCountRef.current += 1;
+    if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
+
+    if (tapCountRef.current >= 3) {
+      tapCountRef.current = 0;
+      navigate('/admin');
+      return;
+    }
+
+    tapTimerRef.current = setTimeout(() => {
+      tapCountRef.current = 0;
+    }, 1200);
+  };
 
   return (
     <footer
@@ -24,7 +48,11 @@ export const Footer: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-            <span className="university-logo-plate university-logo-plate--cobranded">
+            <span
+              className="university-logo-plate university-logo-plate--cobranded"
+              onClick={handleLogoSecretTap}
+              style={{ userSelect: 'none', cursor: 'default' }}
+            >
               <img
                 src="/assets/pragati-university-logo.webp"
                 alt={`${festivalInfo.university_name} official logo`}
@@ -32,6 +60,7 @@ export const Footer: React.FC = () => {
                 height={30}
                 loading="lazy"
                 decoding="async"
+                draggable={false}
               />
               <span className="brand-divider" aria-hidden="true" />
               <img
@@ -41,6 +70,7 @@ export const Footer: React.FC = () => {
                 height={30}
                 loading="lazy"
                 decoding="async"
+                draggable={false}
               />
             </span>
             <div>
@@ -87,9 +117,22 @@ export const Footer: React.FC = () => {
           <span>
             Central festival directory for {festivalInfo.university_name}. Registration and event details are hosted on each department’s official website.
           </span>
-          <Link to="/admin" style={{ color: 'var(--ivory-muted)', textDecoration: 'underline' }}>
-            Organiser Portal
-          </Link>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1.25rem' }}>
+            <span>
+              Website designed by{' '}
+              <Link
+                to="/designer"
+                style={{
+                  color: 'var(--gold-bright)',
+                  fontWeight: 600,
+                  textDecoration: 'underline',
+                  textUnderlineOffset: '3px',
+                }}
+              >
+                Chodi Praveen
+              </Link>
+            </span>
+          </div>
         </div>
       </div>
     </footer>

@@ -132,14 +132,14 @@ export const LeadershipSection: React.FC<LeadershipSectionProps> = ({ standalone
                 <div className="leader-card__scrim" aria-hidden="true" />
               </div>
 
-              <div className="leader-card__body">
+              <div className="leader-card__meta">
                 {leader.patronTitle && (
                   <span className="leader-card__patron">{leader.patronTitle}</span>
                 )}
                 <h3 className="leader-card__name">{leader.name}</h3>
                 <span className="leader-card__role">{leader.role}</span>
-                <p className="leader-card__bio">{leader.bio}</p>
               </div>
+              <p className="leader-card__bio">{leader.bio}</p>
             </article>
           ))}
         </div>

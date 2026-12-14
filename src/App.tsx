@@ -4,6 +4,9 @@ import { FestivalProvider } from './context/FestivalContext';
 import { HomePage } from './pages/HomePage';
 
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const DesignerPage = lazy(() =>
+  import('./pages/DesignerPage').then((m) => ({ default: m.DesignerPage }))
+);
 const LeadershipPage = lazy(() =>
   import('./pages/LeadershipPage').then((m) => ({ default: m.LeadershipPage }))
 );
@@ -19,6 +22,7 @@ export const App: React.FC = () => {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/leadership" element={<LeadershipPage />} />
+            <Route path="/designer" element={<DesignerPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/runner-preview" element={<RunnerPreviewPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
