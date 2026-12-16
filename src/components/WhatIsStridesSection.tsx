@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GraduationCap, Lightbulb, Mic, Microscope, PenTool, Rocket } from 'lucide-react';
+import { Atom, Code2, Cog, Cpu, Lightbulb, Mic, Microscope } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import './WhatIsStridesSection.css';
 
@@ -14,21 +14,30 @@ interface StridesPillar {
 
 const STRIDES_PILLARS: StridesPillar[] = [
   {
-    id: 'students',
-    initial: 'ST',
-    meaning: 'Students',
-    kicker: 'Collaborative engineering talent across 10 disciplines',
+    id: 'science',
+    initial: 'S',
+    meaning: 'Science',
+    kicker: 'Foundational inquiry across mathematics, physics & computing',
     description:
-      'Empowering aspiring engineers at Pragati University to lead, collaborate across branches, and turn classroom foundations into real-world technical showcase.',
-    Icon: GraduationCap,
+      'Grounding technical achievement in scientific curiosity, analytical reasoning, and first-principles exploration across every engineering discipline.',
+    Icon: Atom,
+  },
+  {
+    id: 'technology',
+    initial: 'T',
+    meaning: 'Technology',
+    kicker: 'Modern software, AI, silicon & connected systems',
+    description:
+      'Harnessing next-generation computing, artificial intelligence, embedded hardware, and cloud platforms to power practical breakthroughs.',
+    Icon: Cpu,
   },
   {
     id: 'research',
     initial: 'R',
     meaning: 'Research',
-    kicker: 'Deep scientific inquiry & emerging tech discovery',
+    kicker: 'Deep experimentation & scholarly discovery',
     description:
-      'Celebrating technical paper presentations, analytical rigor, and forward-looking experimentation in AI, data science, hardware, and sustainable systems.',
+      'Celebrating technical paper presentations, data-driven investigation, and forward-looking research spanning intelligent systems and sustainable energy.',
     Icon: Microscope,
   },
   {
@@ -41,22 +50,22 @@ const STRIDES_PILLARS: StridesPillar[] = [
     Icon: Lightbulb,
   },
   {
-    id: 'design',
+    id: 'development',
     initial: 'D',
-    meaning: 'Design',
-    kicker: 'Human-centered engineering, CAD & digital craft',
+    meaning: 'Development',
+    kicker: 'Full-stack software builds, architectures & real products',
     description:
-      'Honoring clean architecture, intuitive interfaces, and precision engineering design — where functional beauty elevates technical performance.',
-    Icon: PenTool,
+      'Transforming concepts into working software, hardware prototypes, and scalable digital systems built cleanly for real-world deployment.',
+    Icon: Code2,
   },
   {
-    id: 'entrepreneurship',
+    id: 'engineering',
     initial: 'E',
-    meaning: 'Entrepreneurship',
-    kicker: 'Venture thinking, pitches & scalable impact',
+    meaning: 'Engineering',
+    kicker: 'Precision design, robotics, infrastructure & power',
     description:
-      'Nurturing startup mindsets where technical prototypes evolve into viable products, guided by mentorship from PATHUB and industry leaders.',
-    Icon: Rocket,
+      'Honoring rigorous engineering craft across mechanical structures, electrical grids, VLSI circuits, automation, and intelligent networks.',
+    Icon: Cog,
   },
   {
     id: 'symposium',
@@ -83,25 +92,37 @@ const PARTICLES = [
 const PillarIllustration: React.FC<{ id: string; prefix: string }> = ({ id, prefix }) => {
   const gradId = `${prefix}-grad-${id}`;
   switch (id) {
-    case 'students':
+    case 'science':
       return (
         <svg key={id} className="wos-svg-scene" viewBox="0 0 280 220" fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id={gradId} x1="20" y1="20" x2="260" y2="200" gradientUnits="userSpaceOnUse">
+            <linearGradient id={gradId} x1="30" y1="20" x2="250" y2="200" gradientUnits="userSpaceOnUse">
               <stop stopColor="#22d3ee" />
               <stop offset="1" stopColor="#a855f7" />
             </linearGradient>
           </defs>
-          <circle cx="140" cy="110" r="88" stroke={`url(#${gradId})`} strokeOpacity="0.22" strokeWidth="1.5" strokeDasharray="6 6" />
-          <circle cx="140" cy="110" r="64" stroke="#22d3ee" strokeOpacity="0.16" strokeWidth="1" />
-          <path d="M140 52 L222 90 L140 128 L58 90 Z" fill={`url(#${gradId})`} fillOpacity="0.16" stroke={`url(#${gradId})`} strokeWidth="2.4" strokeLinejoin="round" />
-          <path d="M84 103 V146 C104 166 176 166 196 146 V103" stroke="#e2e8f0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M214 95 V142" stroke="#22d3ee" strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="214" cy="147" r="5.5" fill="#a855f7" />
-          <circle cx="58" cy="90" r="4" fill="#22d3ee" />
-          <circle cx="140" cy="52" r="4" fill="#a855f7" />
-          <circle cx="94" cy="176" r="3" fill="#22d3ee" opacity="0.7" />
-          <circle cx="186" cy="176" r="3" fill="#a855f7" opacity="0.7" />
+          <ellipse cx="140" cy="110" rx="84" ry="34" transform="rotate(-28 140 110)" stroke={`url(#${gradId})`} strokeWidth="2.2" />
+          <ellipse cx="140" cy="110" rx="84" ry="34" transform="rotate(28 140 110)" stroke={`url(#${gradId})`} strokeWidth="2.2" />
+          <ellipse cx="140" cy="110" rx="84" ry="34" transform="rotate(90 140 110)" stroke="#e2e8f0" strokeOpacity="0.48" strokeWidth="1.8" />
+          <circle cx="140" cy="110" r="14" fill={`url(#${gradId})`} fillOpacity="0.32" stroke="#67e8f9" strokeWidth="2.4" />
+          <circle cx="206" cy="72" r="4.5" fill="#22d3ee" />
+          <circle cx="74" cy="148" r="4.5" fill="#a855f7" />
+        </svg>
+      );
+    case 'technology':
+      return (
+        <svg key={id} className="wos-svg-scene" viewBox="0 0 280 220" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id={gradId} x1="30" y1="20" x2="250" y2="200" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#22d3ee" />
+              <stop offset="1" stopColor="#a855f7" />
+            </linearGradient>
+          </defs>
+          <rect x="86" y="56" width="108" height="108" rx="18" fill={`url(#${gradId})`} fillOpacity="0.14" stroke={`url(#${gradId})`} strokeWidth="2.4" />
+          <rect x="112" y="82" width="56" height="56" rx="10" stroke="#e2e8f0" strokeWidth="2" />
+          <circle cx="140" cy="110" r="10" fill="#22d3ee" fillOpacity="0.3" stroke="#67e8f9" strokeWidth="2" />
+          <path d="M112 36 V56 M140 36 V56 M168 36 V56 M112 164 V184 M140 164 V184 M168 164 V184" stroke="#22d3ee" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M62 84 H86 M62 110 H86 M62 136 H86 M194 84 H218 M194 110 H218 M194 136 H218" stroke="#a855f7" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
     case 'research':
@@ -146,47 +167,39 @@ const PillarIllustration: React.FC<{ id: string; prefix: string }> = ({ id, pref
           <path d="M140 20 V34 M64 56 L76 66 M216 56 L204 66 M50 100 H66 M214 100 H230" stroke="#22d3ee" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
-    case 'design':
+    case 'development':
       return (
         <svg key={id} className="wos-svg-scene" viewBox="0 0 280 220" fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id={gradId} x1="30" y1="20" x2="240" y2="200" gradientUnits="userSpaceOnUse">
+            <linearGradient id={gradId} x1="30" y1="30" x2="245" y2="195" gradientUnits="userSpaceOnUse">
               <stop stopColor="#22d3ee" />
               <stop offset="1" stopColor="#a855f7" />
             </linearGradient>
           </defs>
-          <polygon points="140,36 206,74 206,150 140,188 74,150 74,74" stroke={`url(#${gradId})`} strokeOpacity="0.28" strokeWidth="1.6" />
-          <path d="M140 48 L184 128 L156 158 H124 L96 128 Z" fill={`url(#${gradId})`} fillOpacity="0.16" stroke={`url(#${gradId})`} strokeWidth="2.4" strokeLinejoin="round" />
-          <line x1="140" y1="48" x2="140" y2="108" stroke="#22d3ee" strokeWidth="2.2" />
-          <circle cx="140" cy="116" r="8" fill="#0f172a" stroke="#a855f7" strokeWidth="2.4" />
-          <rect x="118" y="158" width="44" height="16" rx="4" stroke="#e2e8f0" strokeWidth="2.2" />
-          <circle cx="74" cy="74" r="4" fill="#22d3ee" />
-          <circle cx="206" cy="150" r="4" fill="#a855f7" />
+          <rect x="52" y="46" width="176" height="128" rx="16" fill={`url(#${gradId})`} fillOpacity="0.12" stroke={`url(#${gradId})`} strokeWidth="2.4" />
+          <line x1="52" y1="74" x2="228" y2="74" stroke="#e2e8f0" strokeOpacity="0.26" strokeWidth="1.6" />
+          <circle cx="72" cy="60" r="3.5" fill="#22d3ee" />
+          <circle cx="84" cy="60" r="3.5" fill="#a855f7" />
+          <path d="M110 108 L90 124 L110 140" stroke="#22d3ee" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M170 108 L190 124 L170 140" stroke="#a855f7" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          <line x1="148" y1="102" x2="132" y2="146" stroke="#e2e8f0" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
       );
-    case 'entrepreneurship':
+    case 'engineering':
       return (
         <svg key={id} className="wos-svg-scene" viewBox="0 0 280 220" fill="none" aria-hidden="true">
           <defs>
-            <linearGradient id={gradId} x1="40" y1="180" x2="230" y2="30" gradientUnits="userSpaceOnUse">
+            <linearGradient id={gradId} x1="40" y1="30" x2="235" y2="190" gradientUnits="userSpaceOnUse">
               <stop stopColor="#22d3ee" />
               <stop offset="1" stopColor="#a855f7" />
             </linearGradient>
           </defs>
-          <path d="M48 176 Q116 156 184 72" stroke={`url(#${gradId})`} strokeOpacity="0.32" strokeWidth="2" strokeDasharray="5 5" />
-          <path
-            d="M196 42 C164 44 134 62 114 96 L146 128 C180 108 198 78 196 42 Z"
-            fill={`url(#${gradId})`}
-            fillOpacity="0.18"
-            stroke={`url(#${gradId})`}
-            strokeWidth="2.4"
-            strokeLinejoin="round"
-          />
-          <circle cx="160" cy="82" r="10" fill="#0f172a" stroke="#67e8f9" strokeWidth="2.2" />
-          <path d="M114 96 L84 96 L98 118 M146 128 L146 158 L124 144" stroke="#e2e8f0" strokeWidth="2.2" strokeLinejoin="round" />
-          <path d="M106 134 C94 148 92 162 96 170 C104 174 118 172 132 160" stroke="#22d3ee" strokeWidth="2.2" strokeLinecap="round" fill="#a855f7" fillOpacity="0.22" />
-          <circle cx="212" cy="134" r="3.5" fill="#22d3ee" />
-          <circle cx="80" cy="58" r="3.5" fill="#a855f7" />
+          <circle cx="122" cy="112" r="46" fill={`url(#${gradId})`} fillOpacity="0.14" stroke={`url(#${gradId})`} strokeWidth="2.4" strokeDasharray="10 6" />
+          <circle cx="122" cy="112" r="20" stroke="#67e8f9" strokeWidth="2.4" />
+          <circle cx="188" cy="84" r="28" fill="#a855f7" fillOpacity="0.14" stroke="#e2e8f0" strokeWidth="2.2" strokeDasharray="7 5" />
+          <circle cx="188" cy="84" r="10" stroke="#d8b4fe" strokeWidth="2" />
+          <circle cx="122" cy="112" r="5" fill="#22d3ee" />
+          <circle cx="188" cy="84" r="4" fill="#a855f7" />
         </svg>
       );
     case 'symposium':
@@ -274,7 +287,7 @@ export const WhatIsStridesSection: React.FC = () => {
       <div className="container wos-container">
         <div className="wos-header">
           <div>
-            <p className="wos-eyebrow">Six Pillars of the Symposium</p>
+            <p className="wos-eyebrow">Seven Pillars of the Symposium</p>
             <h2 id="wos-heading" className="section-title" style={{ marginBottom: 0 }}>
               What is STRIDES?
             </h2>
